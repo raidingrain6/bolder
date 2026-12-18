@@ -33,6 +33,12 @@ export function useNav(): NavState {
   return useSyncExternalStore((cb) => { listeners.add(cb); return () => listeners.delete(cb) }, () => state)
 }
 
+/** Close every overlay screen, back to the current tab. */
+export function popAll(): void {
+  const n = state.stack.length
+  if (n > 0) history.go(-n)
+}
+
 export function resetNav(): void {
   set({ tab: 'today', stack: [] })
 }

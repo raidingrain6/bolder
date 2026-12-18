@@ -65,7 +65,7 @@ export function TodayTab() {
         <div className="grow stack-s">
           <p className="bold">{levelTitle(stats.level)}</p>
           <div className="wrap">
-            <Tag color="var(--warm)">🔥 {stats.currentStreak}-day streak</Tag>
+            <Tag color="var(--warm)">{stats.currentStreak > 0 ? `🔥 ${stats.currentStreak}-day streak` : '🌱 Day one'}</Tag>
             <Tag>⭐ {stats.xp} XP</Tag>
           </div>
         </div>

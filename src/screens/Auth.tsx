@@ -115,7 +115,7 @@ function PinField({ label, value, onChange, autoFocus }: { label: string; value:
     <div className="field">
       <label>
         <span className="label" style={{ display: 'block', marginBottom: 6 }}>{label}</span>
-        <input className="input pin-input" type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={6}
+        <input aria-label={label} className="input pin-input" type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={6}
           autoFocus={autoFocus} value={value} onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
       </label>
     </div>

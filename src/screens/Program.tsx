@@ -4,10 +4,10 @@ import { PROGRAMS, programById, type Program } from '../content/programs'
 import { lessonById } from '../content/lessons'
 import { Bar, Card, Icon, Page, RatingSlider, Sheet, Tag, WhyThisWorks } from '../components/ui'
 import { haptic } from '../lib/haptics'
-import { pop, push } from '../lib/nav'
+import { popAll, push } from '../lib/nav'
 import { STAGE_PRACTICES, programRef, stageStatus, statusMessage } from '../lib/program'
 import { advanceProgram, celebrate, leaveProgram, startProgram, useData } from '../lib/store'
-import { formatDate } from '../lib/util'
+import { dayKey, formatDate } from '../lib/util'
 
 const HOW_IT_WORKS = 'Each stage has three small steps. Practise them, in any order, a few times. When you’ve done a stage a few times you can move on, but only when it feels right. There are no deadlines and nothing is lost if you take a break.'
 
@@ -53,8 +53,11 @@ export function ProgramIntroScreen({ id }: { id: string }) {
     if (current && !isCurrent && !confirm(`Switch from “${current.title}”? Your practice so far stays in your history.`)) return
     haptic('success')
     startProgram(program.id, suds)
-    celebrate({ icon: program.icon, title: 'Programme started', message: 'Your first step is in today’s plan. Small and steady is the idea.' })
-    pop()
+    const doneToday = !!data.plans[dayKey()]?.done.challenge
+    celebrate({ icon: program.icon, title: 'Programme started', message: doneToday
+      ? 'You’ve already done today’s challenge, so your first step starts tomorrow. You can try it early in Practice › Programme.'
+      : 'Your first step is now today’s challenge. Small and steady is the idea.' })
+    popAll()
   }
 
   return (
