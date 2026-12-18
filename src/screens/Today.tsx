@@ -129,7 +129,7 @@ export function TodayTab() {
               {sheet.prompt.basis && <span className="tiny faint">{sheet.prompt.basis}</span>}
             </div>
             {sheet.item === 'reflection' && (
-              <TextField label="Your reflection" hint="Private. Stays on your phone." value={reflection} onChange={setReflection} rows={4} />
+              <TextField label="Your reflection" hint="Private. Only you can see it." value={reflection} onChange={setReflection} rows={4} />
             )}
             <button className="btn btn-primary" onClick={() => {
               markPlanItem(sheet.item, true, sheet.item === 'reflection' ? reflection : undefined)

@@ -3,30 +3,22 @@ import type { IncomingMessage } from 'node:http'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-/** Runs api/coach.ts inside the dev server, so the cloud coach works locally the same way as on Vercel. */
+/** Runs the files in api/ inside the dev server, so they work locally the same way as on Vercel. */
 function devApi(): Plugin {
   return {
     name: 'bolder-dev-api',
     configureServer(server) {
-      server.middlewares.use('/api/turn', async (_req, res) => {
+      server.middlewares.use('/api', async (req, res, next) => {
+        const name = (req.url ?? '').split('?')[0].replace(/^\//, '')
+        if (!/^[a-z-]+$/.test(name)) return next()
         try {
-          const mod = await server.ssrLoadModule('/api/turn.ts')
-          const response: Response = await mod.GET()
-          res.statusCode = response.status
-          response.headers.forEach((v, k) => res.setHeader(k, v))
-          res.end(await response.text())
-        } catch (e) {
-          res.statusCode = 500
-          res.end(JSON.stringify({ error: String(e) }))
-        }
-      })
-      server.middlewares.use('/api/coach', async (req, res) => {
-        try {
-          const mod = await server.ssrLoadModule('/api/coach.ts')
-          const body = await readBody(req)
+          const mod = await server.ssrLoadModule(`/api/${name}.ts`)
+          const handler = mod[req.method ?? 'GET']
+          if (typeof handler !== 'function') { res.statusCode = 405; res.end(); return }
           const headers = new Headers()
           for (const [k, v] of Object.entries(req.headers)) if (typeof v === 'string') headers.set(k, v)
-          const response: Response = await mod.POST(new Request('http://localhost/api/coach', { method: req.method, headers, body: req.method === 'POST' ? body : undefined }))
+          const body = req.method === 'POST' ? await readBody(req) : undefined
+          const response: Response = await handler(new Request(`http://localhost/api/${name}`, { method: req.method, headers, body }))
           res.statusCode = response.status
           response.headers.forEach((v, k) => res.setHeader(k, v))
           res.end(await response.text())
@@ -52,7 +44,7 @@ export default defineConfig(({ mode }) => {
   // Make ANTHROPIC_API_KEY from .env.local available to the dev API (never to the browser bundle).
   const env = loadEnv(mode, process.cwd(), '')
   if (env.ANTHROPIC_API_KEY) process.env.ANTHROPIC_API_KEY = env.ANTHROPIC_API_KEY
-  for (const k of ['METERED_APP', 'METERED_API_KEY']) if (env[k]) process.env[k] = env[k]
+  for (const k of ['METERED_APP', 'METERED_API_KEY', 'SUPABASE_URL', 'VITE_SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'CRON_SECRET']) if (env[k]) process.env[k] = env[k]
 
   return {
     plugins: [

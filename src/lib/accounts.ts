@@ -9,6 +9,9 @@ export interface Account {
   name: string
   createdAt: string
   demo?: boolean
+  /** Backed by a signed-in Bolder account (id = the account's user id). */
+  cloud?: boolean
+  email?: string
   pin?: { salt: string; hash: string; iterations: number }
 }
 
@@ -32,16 +35,16 @@ function writeIndex(index: AccountIndex): void {
 }
 
 export function listAccounts(): Account[] {
-  return readIndex().accounts.filter((a) => !a.demo)
+  return readIndex().accounts.filter((a) => !a.demo && !a.cloud)
 }
 
 export function getAccount(id: string): Account | undefined {
   return readIndex().accounts.find((a) => a.id === id)
 }
 
-export function createAccount(name: string, opts: { demo?: boolean; id?: string } = {}): Account {
+export function createAccount(name: string, opts: { demo?: boolean; id?: string; cloud?: boolean; email?: string } = {}): Account {
   const index = readIndex()
-  const account: Account = { id: opts.id ?? crypto.randomUUID(), name: name.trim() || 'Me', createdAt: new Date().toISOString(), demo: opts.demo }
+  const account: Account = { id: opts.id ?? crypto.randomUUID(), name: name.trim() || 'Me', createdAt: new Date().toISOString(), demo: opts.demo, cloud: opts.cloud, email: opts.email }
   index.accounts = [...index.accounts.filter((a) => a.id !== account.id), account]
   writeIndex(index)
   return account
@@ -87,7 +90,8 @@ export function autoOpenAccountId(): string | null {
   if (current) return current
   const { lastActive } = readIndex()
   const a = lastActive ? getAccount(lastActive) : undefined
-  return a && !a.pin && !a.demo ? a.id : null
+  // Signed-in accounts are reopened by the sign-in check instead, once the session is confirmed.
+  return a && !a.pin && !a.demo && !a.cloud ? a.id : null
 }
 
 // ---------------------------------------------------------------------------

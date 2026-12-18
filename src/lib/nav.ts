@@ -17,6 +17,7 @@ export type Screen =
   | { name: 'calm' }
   | { name: 'progress' }
   | { name: 'calls' }
+  | { name: 'privacy' }
   | { name: 'calmTool'; id: string }
   | { name: 'settings' }
   | { name: 'safety'; crisis?: boolean }

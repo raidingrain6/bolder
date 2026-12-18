@@ -9,6 +9,8 @@ import { downloadCalendarReminder, requestNotificationPermission, scheduleRemind
 import { COUNTRIES, detectCountry, helpFor, type HelpLine } from '../lib/safety'
 import { getAccount, pinSupported, renameAccount, setPin } from '../lib/accounts'
 import { closeAccount, deleteCurrentAccount, exportData, isDemo, updateProfile, updateSettings, useAccountId, useData } from '../lib/store'
+import { deleteAccount, forceSignOut, sendPasswordReset, signOut as cloudSignOut } from '../lib/cloud/account'
+import { syncError, useSyncStatus } from '../lib/cloud/sync'
 import { EVIDENCE, GOALS, type CoachModel, type EvidenceLevel, type Goal, type ThemeMode } from '../lib/types'
 
 export function SettingsScreen() {
@@ -21,7 +23,30 @@ export function SettingsScreen() {
   const [pinMsg, setPinMsg] = useState('')
   const [, forceRender] = useState(0)
   const demo = isDemo()
-  const signOut = () => { resetNav(); closeAccount() }
+  const cloud = !!account?.cloud
+  const sync = useSyncStatus()
+  const [busy, setBusy] = useState(false)
+  async function signOut() {
+    resetNav()
+    if (!cloud) { closeAccount(); return }
+    setBusy(true)
+    const r = await cloudSignOut()
+    setBusy(false)
+    if (r.unsynced && confirm('Some recent changes haven’t reached your account yet (you may be offline). Sign out anyway and lose them?')) await forceSignOut()
+  }
+  async function removeAccount() {
+    if (!confirm('Delete your account? Your journal, progress and call recordings are erased from the server and this phone. This can’t be undone.')) return
+    if (!confirm('Are you sure? There’s no way to get it back.')) return
+    setBusy(true)
+    const r = await deleteAccount()
+    setBusy(false)
+    if (r.error) toast(r.error); else resetNav()
+  }
+  async function changePassword() {
+    if (!account?.email) return
+    const r = await sendPasswordReset(account.email)
+    toast(r.error ?? `Reset link sent to ${account.email}`)
+  }
 
   async function savePin() {
     if (!accountId || !pinEdit || !/^\d{4,6}$/.test(pinEdit.pin) || pinEdit.pin !== pinEdit.confirm) return
@@ -53,7 +78,16 @@ export function SettingsScreen() {
           ) : (
             <>
               <TextField single label="Name" value={profile.name} onChange={(name) => { updateProfile({ name }); if (accountId) renameAccount(accountId, name) }} placeholder="Your name" />
-              {pinSupported() && (
+              {cloud && (
+                <div className="stack-s">
+                  <span className="label">Account</span>
+                  <p className="small">{account?.email}</p>
+                  <p className="small muted row-inline" role="status"><span className={`sync-dot ${sync}`} aria-hidden />{
+                    sync === 'saving' ? 'Saving to your account…' : sync === 'saved' ? 'Saved to your account' : sync === 'offline' ? 'Offline. Changes are saved on this phone and will upload when you’re back online.' : sync === 'error' ? `Couldn’t save to your account: ${syncError()}` : 'Your progress is saved to your account.'}</p>
+                  <button className="btn btn-secondary" onClick={changePassword}>Change password</button>
+                </div>
+              )}
+              {!cloud && pinSupported() && (
                 <div className="stack-s">
                   <span className="label">PIN lock</span>
                   <p className="small muted">{account?.pin ? 'On. Bolder asks for your PIN each time you open it.' : 'Off. Anyone with this phone can open your profile.'}</p>
@@ -79,7 +113,7 @@ export function SettingsScreen() {
               )}
             </>
           )}
-          <button className="btn btn-secondary" onClick={signOut} data-testid="sign-out">{demo ? 'Exit demo' : 'Switch profile / sign out'}</button>
+          <button className="btn btn-secondary" onClick={signOut} disabled={busy} data-testid="sign-out">{demo ? 'Exit demo' : cloud ? 'Sign out' : 'Switch profile / sign out'}</button>
         </Card>
       </section>
 
@@ -201,9 +235,11 @@ export function SettingsScreen() {
       <section className="stack-s">
         <h2 className="section-title">Your data</h2>
         <Card className="stack-s">
-          <p className="small muted">Everything is stored only on this phone. No ads, no tracking.</p>
+          <p className="small muted">{cloud ? 'Saved on this phone and in your private account. No ads, no tracking.' : 'Everything is stored only on this phone. No ads, no tracking.'}</p>
+          <button className="btn btn-secondary" onClick={() => push({ name: 'privacy' })}>Privacy policy</button>
           <button className="btn btn-secondary" onClick={exportFile}>Export my data (JSON)</button>
-          {!demo && <button className="btn btn-danger" onClick={() => { if (confirm(`Delete ${profile.name || 'this'} profile and all its data from this phone? This can’t be undone.`)) { resetNav(); deleteCurrentAccount() } }}>Delete this profile</button>}
+          {cloud && <button className="btn btn-danger" disabled={busy} onClick={removeAccount}>Delete my account</button>}
+          {!demo && !cloud && <button className="btn btn-danger" onClick={() => { if (confirm(`Delete ${profile.name || 'this'} profile and all its data from this phone? This can’t be undone.`)) { resetNav(); deleteCurrentAccount() } }}>Delete this profile</button>}
         </Card>
       </section>
 

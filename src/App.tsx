@@ -10,7 +10,11 @@ import { ProgramIntroScreen, ProgramsScreen } from './screens/Program'
 import { CalmModeScreen, CalmTab, CalmToolScreen } from './screens/Calm'
 import { CoachTab } from './screens/Coach'
 import { CallsScreen } from './screens/Calls'
-import { purgeOldRecordings } from './lib/calls/recordings'
+import { syncRecordings } from './lib/calls/recordings'
+import { cloudEnabled } from './lib/cloud/client'
+import { startCloud, useCloudState } from './lib/cloud/account'
+import { CloudAuthScreen, NewPasswordScreen } from './screens/CloudAuth'
+import { PrivacyScreen } from './screens/Privacy'
 import { JournalRecordScreen, ThoughtRecordEditor } from './screens/Journal'
 import { LearnTab, LessonScreen, TopicScreen } from './screens/Learn'
 import { Onboarding } from './screens/Onboarding'
@@ -44,6 +48,9 @@ function useTheme() {
   }, [settings.theme, settings.accent, profile.lastCelebratedLevel])
 }
 
+// Check for a saved sign-in once, before the first render needs it.
+if (typeof window !== 'undefined') startCloud()
+
 function renderScreen(s: Screen) {
   switch (s.name) {
     case 'lesson': return <LessonScreen id={s.id} />
@@ -62,6 +69,7 @@ function renderScreen(s: Screen) {
     case 'achievements': return <AchievementsScreen />
     case 'progress': return <ProgressScreen />
     case 'calls': return <CallsScreen />
+    case 'privacy': return <PrivacyScreen />
     case 'programs': return <ProgramsScreen />
     case 'programIntro': return <ProgramIntroScreen id={s.id} />
   }
@@ -73,8 +81,10 @@ export default function App() {
   const { tab, stack } = useNav()
   const accountId = useAccountId()
 
-  // Call recordings are kept for 7 days at most.
-  useEffect(() => { purgeOldRecordings().catch(() => {}) }, [])
+  const cloud = useCloudState()
+
+  // Upload any call recordings still waiting on this phone, and drop ones older than 7 days.
+  useEffect(() => { syncRecordings().catch(() => {}) }, [accountId])
 
   // Each profile starts on its own Today screen.
   useEffect(() => { resetNav() }, [accountId])
@@ -90,7 +100,9 @@ export default function App() {
   }, [data.onboarded, accountId])
 
   const top = stack[stack.length - 1]
-  if (!accountId) return <div className="app"><AuthScreen /></div>
+  if (cloud.recovery) return <div className="app"><NewPasswordScreen /></div>
+  if (!accountId && !cloud.ready) return <div className="app"><div className="splash" role="status" aria-label="Loading"><span className="spinner" /></div></div>
+  if (!accountId) return <div className="app">{cloudEnabled ? <CloudAuthScreen /> : <AuthScreen />}<ToastHost /></div>
   if (!data.onboarded) {
     return <div className="app">{top ? renderScreen(top) : <Onboarding />}<CelebrationHost /><ToastHost /></div>
   }

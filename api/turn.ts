@@ -3,8 +3,12 @@
 // Peer calls are routed through a TURN relay so neither person ever sees the other's IP address.
 // The relay is Metered (metered.ca). Its API key stays here on the server; phones only get
 // short-lived credentials. Set METERED_APP (the app name in <app>.metered.live) and METERED_API_KEY.
+// When accounts are set up, only signed-in people get credentials, so strangers can't use up the relay.
 
-export async function GET(): Promise<Response> {
+import { accountsConfigured, userFrom } from './_lib/supabase.js'
+
+export async function GET(req: Request): Promise<Response> {
+  if (accountsConfigured() && !(await userFrom(req))) return json({ error: 'Please sign in to use calls.' }, 401)
   const app = process.env.METERED_APP
   const key = process.env.METERED_API_KEY
   if (!app || !key) return json({ error: 'The call relay isn’t set up on this server yet.' }, 503)

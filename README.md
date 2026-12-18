@@ -30,11 +30,33 @@ Two people working on the same thing (phone calls, small talk, saying no…) get
 
 - **18+ only**, with guidelines and recording consent before the first call.
 - **Anonymous:** random nicknames; audio goes through a TURN relay (`iceTransportPolicy: 'relay'`), so neither phone sees the other's IP address. Optional voice changer (deeper/higher).
-- **Recorded on both phones** (IndexedDB), never uploaded, deleted after 7 days. A report emails a summary to `VITE_REPORT_EMAIL`.
+- **Recorded on both phones.** With accounts on, each phone uploads its recording to a private Supabase bucket that users can upload to but never read; `api/cleanup.ts` deletes them after 7 days unless the call was reported. Reports go to the `reports` table. (Without accounts, recordings stay on the phone and reports are emailed to `VITE_REPORT_EMAIL`.)
 - **Connect afterwards** only if both people offer; until then nothing personal is exchanged.
 - Signalling uses PeerJS's free public server; matching uses numbered rooms per topic, so there's no Bolder server holding call data.
 
-Setup: create a free app at metered.ca, then set `METERED_APP` and `METERED_API_KEY` (server only) and `VITE_REPORT_EMAIL`. Without the relay, calls stay switched off (dev builds can test on one computer without it).
+Setup: create a free app at metered.ca, then set `METERED_APP` and `METERED_API_KEY` (server only). Without the relay, calls stay switched off (dev builds can test on one computer without it).
+
+## Accounts and sync (Supabase)
+
+Email + password accounts. App data is saved on the phone first, then copied to the account (newest change wins), so it survives reinstalling or a new phone. Your own Anthropic key is never uploaded.
+
+| Table / bucket | Who can do what (row-level security) |
+|---|---|
+| `user_data` | each user reads and writes only their own row |
+| `call_recordings` | users can add rows for themselves; nobody but the server can read them |
+| `reports` | users can file a report; nobody but the server can read them |
+| `call-recordings` bucket | users upload into their own folder only; no reading, listing or deleting |
+
+Setup:
+1. Create a project at supabase.com.
+2. SQL Editor → paste `supabase/schema.sql` → Run.
+3. Authentication → URL Configuration: set the Site URL to your Vercel URL and add `http://localhost:5173/**` and your Vercel URL `/**` to Redirect URLs (used by confirmation and password-reset emails).
+4. Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (server only) and `CRON_SECRET` (any long random string).
+5. Reviewing a report: Supabase → Table Editor → `reports`, then find the call's files via `call_recordings` (same `call_id`) in Storage → `call-recordings`.
+
+Supabase's built-in email sender only allows a few emails an hour; for real users, add your own SMTP under Authentication → Emails.
+
+Without the Supabase variables, Bolder falls back to profiles that live only on the phone.
 
 ## Safety
 
@@ -67,7 +89,7 @@ Local setup: put `ANTHROPIC_API_KEY=…` in `.env.local` (gitignored), or sign i
 ### Deploying (Vercel)
 
 1. Import the repo in Vercel. The Vite preset is detected automatically; `api/` becomes serverless functions.
-2. Add `ANTHROPIC_API_KEY` under Project → Settings → Environment Variables.
+2. Add the variables from `.env.example` under Project → Settings → Environment Variables. `vercel.json` schedules the daily recording cleanup.
 3. Deploy, open the URL on your phone, then **Add to Home Screen** (iOS Safari: Share → Add to Home Screen).
 
 ## Architecture

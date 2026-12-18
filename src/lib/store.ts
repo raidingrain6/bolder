@@ -1,5 +1,5 @@
 // Offline-first storage: one JSON document in localStorage, exposed through a tiny external store.
-// Nothing leaves the device unless the user turns on the cloud coach.
+// For signed-in accounts, lib/cloud/sync.ts copies each saved change to the account (see onSaved).
 
 import { useSyncExternalStore } from 'react'
 import { ACHIEVEMENTS } from '../content/achievements'
@@ -50,11 +50,21 @@ function load(id: string): AppData {
   }
 }
 
+/** A profile's saved data, or null if this device has none yet. */
+export function readStoredData(id: string): AppData | null {
+  return localStorage.getItem(dataKey(id)) ? load(id) : null
+}
+
 // The open profile. null means nobody is signed in (the sign-in screen shows).
 let accountId: string | null = null
 let data: AppData = emptyData()
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((l) => l())
+
+type SavedListener = (accountId: string, data: AppData) => void
+const savedListeners = new Set<SavedListener>()
+/** Called after every local save of the open profile. Used by cloud sync. */
+export function onSaved(l: SavedListener): () => void { savedListeners.add(l); return () => { savedListeners.delete(l) } }
 const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb) } }
 
 function emit() {
@@ -64,6 +74,8 @@ function emit() {
     } catch {
       // Storage full or blocked (e.g. private mode). The app keeps working for this session.
     }
+    const id = accountId
+    savedListeners.forEach((l) => l(id, data))
   }
   notify()
 }
@@ -76,6 +88,7 @@ export function getData(): AppData {
 export function update(mutate: (draft: AppData) => void): void {
   const draft = structuredClone(data)
   mutate(draft)
+  draft.updatedAt = new Date().toISOString()
   data = draft
   emit()
 }
@@ -100,6 +113,13 @@ export function openAccount(id: string): void {
   accountId = id
   data = load(id)
   setSession(id)
+  notify()
+}
+
+/** Re-read the open profile from storage (after sync brought in a newer copy). */
+export function reloadAccount(): void {
+  if (!accountId) return
+  data = load(accountId)
   notify()
 }
 

@@ -225,6 +225,8 @@ export interface ProgramState {
 
 export interface AppData {
   version: 1
+  /** When this data last changed, so sync can tell which copy is newer. */
+  updatedAt?: string
   onboarded: boolean
   profile: Profile
   logs: ExposureLog[]

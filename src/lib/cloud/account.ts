@@ -1,0 +1,123 @@
+// Signing up, in and out with email + password, and opening the matching profile on this phone.
+
+import type { Session } from '@supabase/supabase-js'
+import { useSyncExternalStore } from 'react'
+import { createAccount, dataKey, getAccount, removeAccount } from '../accounts'
+import { closeAccount, currentAccountId, getData, openAccount, readStoredData, updateProfile } from '../store'
+import { authHeader, friendlyAuthError, supabase } from './client'
+import { flush, pull, startSync } from './sync'
+
+interface CloudState { ready: boolean; recovery: boolean; email: string | null }
+let state: CloudState = { ready: !supabase, recovery: false, email: null }
+const listeners = new Set<() => void>()
+const set = (s: Partial<CloudState>) => { state = { ...state, ...s }; listeners.forEach((l) => l()) }
+export function useCloudState(): CloudState {
+  return useSyncExternalStore((cb) => { listeners.add(cb); return () => { listeners.delete(cb) } }, () => state)
+}
+
+const IMPORT_KEY = 'bolder:import-from'
+const isCloudAccount = (id: string) => !!getAccount(id)?.cloud
+const redirectTo = () => `${window.location.origin}/`
+
+async function openFromSession(session: Session): Promise<void> {
+  const user = session.user
+  const name = String(user.user_metadata?.name ?? '').trim()
+  if (!getAccount(user.id)) createAccount(name || 'Me', { id: user.id, cloud: true, email: user.email ?? undefined })
+  set({ email: user.email ?? null })
+
+  // Bring in a profile from this phone, if the person chose one while creating their account.
+  const importFrom = localStorage.getItem(IMPORT_KEY)
+  if (importFrom && !readStoredData(user.id)) {
+    const raw = localStorage.getItem(dataKey(importFrom))
+    if (raw) localStorage.setItem(dataKey(user.id), raw)
+    localStorage.removeItem(IMPORT_KEY)
+  }
+
+  if (readStoredData(user.id)) {
+    // Open straight away from the phone's copy; sync quietly reconciles in the background.
+    if (currentAccountId() !== user.id) openAccount(user.id)
+    void pull(user.id)
+  } else {
+    // A new phone: wait for the account's data so the person doesn't land in onboarding again.
+    await Promise.race([pull(user.id), new Promise((r) => setTimeout(r, 8000))])
+    openAccount(user.id)
+  }
+  if (name && !getData().profile.name) updateProfile({ name })
+}
+
+/** Check for a saved sign-in, then follow sign-in changes. Call once at start-up. */
+export function startCloud(): void {
+  if (!supabase) return
+  startSync(isCloudAccount)
+  supabase.auth.onAuthStateChange((event, session) => {
+    // Supabase asks us not to await other Supabase calls inside this callback, so defer the work.
+    setTimeout(() => {
+      if (event === 'PASSWORD_RECOVERY') set({ recovery: true })
+      if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session) void openFromSession(session).finally(() => set({ ready: true }))
+      else if (event === 'INITIAL_SESSION') set({ ready: true })
+      if (event === 'SIGNED_OUT') {
+        const id = currentAccountId()
+        if (id && isCloudAccount(id)) closeAccount()
+        set({ email: null })
+      }
+    }, 0)
+  })
+}
+
+export async function signUp(name: string, email: string, password: string, importFrom?: string): Promise<{ error?: string; needsConfirm?: boolean }> {
+  if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
+  if (importFrom) localStorage.setItem(IMPORT_KEY, importFrom)
+  else localStorage.removeItem(IMPORT_KEY)
+  const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirectTo(), data: { name: name.trim() } } })
+  if (error) return { error: friendlyAuthError(error.message) }
+  return { needsConfirm: !data.session }
+}
+
+export async function signIn(email: string, password: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
+  const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+  return error ? { error: friendlyAuthError(error.message) } : {}
+}
+
+export async function sendPasswordReset(email: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: redirectTo() })
+  return error ? { error: friendlyAuthError(error.message) } : {}
+}
+
+export async function setNewPassword(password: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
+  const { error } = await supabase.auth.updateUser({ password })
+  if (error) return { error: friendlyAuthError(error.message) }
+  set({ recovery: false })
+  return {}
+}
+
+/** Sign out and remove this account's copy from the phone (it's safe in the account). */
+export async function signOut(): Promise<{ unsynced?: boolean }> {
+  const synced = await flush()
+  if (!synced) return { unsynced: true }
+  await forceSignOut()
+  return {}
+}
+
+export async function forceSignOut(): Promise<void> {
+  const id = currentAccountId()
+  await supabase?.auth.signOut()
+  closeAccount()
+  if (id && isCloudAccount(id)) removeAccount(id)
+}
+
+/** Permanently delete the account and its data on the server, then on this phone. */
+export async function deleteAccount(): Promise<{ error?: string }> {
+  const res = await fetch('/api/delete-account', { method: 'POST', headers: await authHeader() }).catch(() => null)
+  if (!res?.ok) {
+    const body = (await res?.json().catch(() => null)) as { error?: string } | null
+    return { error: body?.error ?? 'Couldn’t reach the server. Check your connection and try again.' }
+  }
+  const id = currentAccountId()
+  await supabase?.auth.signOut({ scope: 'local' })
+  closeAccount()
+  if (id) removeAccount(id)
+  return {}
+}

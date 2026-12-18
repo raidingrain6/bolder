@@ -9,6 +9,7 @@
 // the first free room and wait for a knock.
 
 import Peer, { type DataConnection, type MediaConnection, type PeerOptions } from 'peerjs'
+import { authHeader } from '../cloud/client'
 
 const PREFIX = 'bolder-practice-v1-'
 const ROOMS = 6
@@ -16,7 +17,7 @@ const KNOCK_TIMEOUT_MS = 4000
 
 export type CallMessage =
   | { t: 'knock'; name: string }
-  | { t: 'welcome'; name: string }
+  | { t: 'welcome'; name: string; callId: string }
   | { t: 'busy' }
   | { t: 'connect'; share: string } // offer to swap contact details after the call
   | { t: 'decline' }
@@ -25,6 +26,8 @@ export type CallMessage =
 export interface Match {
   partnerName: string
   isHost: boolean
+  /** Shared by both phones, so both recordings of a call can be found from one report. */
+  callId: string
   /** Starts the audio call. Resolves with the partner's audio. */
   startAudio(outgoing: MediaStream): Promise<MediaStream>
   send(m: CallMessage): void
@@ -58,7 +61,7 @@ function openPeer(id: string | undefined, o: FindOptions): Promise<Peer> {
   })
 }
 
-function wrap(peer: Peer, conn: DataConnection, partnerName: string, isHost: boolean): Match {
+function wrap(peer: Peer, conn: DataConnection, partnerName: string, isHost: boolean, callId: string): Match {
   const handlers: ((m: CallMessage) => void)[] = []
   const closers: (() => void)[] = []
   let media: MediaConnection | null = null
@@ -75,7 +78,7 @@ function wrap(peer: Peer, conn: DataConnection, partnerName: string, isHost: boo
   conn.on('close', close)
   peer.on('disconnected', () => { if (!closed) peer.reconnect() })
   return {
-    partnerName, isHost,
+    partnerName, isHost, callId,
     startAudio: (outgoing) => new Promise((resolve, reject) => {
       const take = (c: MediaConnection) => {
         media = c
@@ -118,7 +121,7 @@ async function knock(o: FindOptions): Promise<Match | null> {
           conns.forEach((x) => { if (x !== c) x.close() })
           done = true
           clearTimeout(timer)
-          resolve(wrap(peer, c, m.name, false))
+          resolve(wrap(peer, c, m.name, false, String(m.callId ?? '').slice(0, 64)))
         } else c.close()
       })
     }
@@ -147,8 +150,9 @@ async function host(o: FindOptions): Promise<Match> {
         if (m.t !== 'knock') return
         if (matched) { c.send({ t: 'busy' } satisfies CallMessage); setTimeout(() => c.close(), 200); return }
         matched = true
-        c.send({ t: 'welcome', name: o.name } satisfies CallMessage)
-        resolve(wrap(p, c, m.name, true))
+        const callId = crypto.randomUUID()
+        c.send({ t: 'welcome', name: o.name, callId } satisfies CallMessage)
+        resolve(wrap(p, c, m.name, true, callId))
       })
     })
   })
@@ -168,7 +172,7 @@ export async function findPartner(o: FindOptions): Promise<Match> {
 /** Relay credentials from our server. Null when the relay isn't set up. */
 export async function relayServers(): Promise<RTCIceServer[] | null> {
   try {
-    const res = await fetch('/api/turn', { cache: 'no-store' })
+    const res = await fetch('/api/turn', { cache: 'no-store', headers: await authHeader() })
     if (!res.ok) return null
     const data = (await res.json()) as { iceServers?: RTCIceServer[] }
     return data.iceServers?.length ? data.iceServers : null

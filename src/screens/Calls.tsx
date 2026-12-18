@@ -1,12 +1,13 @@
 import { Glyph } from '../components/Glyph'
 import { useEffect, useRef, useState } from 'react'
 import { CALL_TOPICS, callTopicById } from '../content/callTopics'
-import { Card, Chip, Page, RatingSlider, Sheet, TextField, Toggle } from '../components/ui'
+import { Card, Chip, Page, RatingSlider, Sheet, TextField, Toggle, toast } from '../components/ui'
 import { haptic } from '../lib/haptics'
 import { push } from '../lib/nav'
-import { currentAccountId, logPeerCall, updateSettings, useData } from '../lib/store'
+import { currentAccountId, isDemo, logPeerCall, updateSettings, useData } from '../lib/store'
+import { cloudEnabled, supabase } from '../lib/cloud/client'
 import { findPartner, randomNickname, relayServers, type CallMessage, type Match } from '../lib/calls/match'
-import { KEEP_DAYS, saveRecording, startRecording } from '../lib/calls/recordings'
+import { KEEP_DAYS, deleteRecording, saveRecording, startRecording, uploadRecording, type Recording } from '../lib/calls/recordings'
 import { VOICE_MODES, openVoice, type VoiceChain, type VoiceMode } from '../lib/calls/voice'
 import { uid } from '../lib/util'
 
@@ -45,6 +46,7 @@ export function CallsScreen() {
   const audio = useRef<HTMLAudioElement>(null)
   const recorder = useRef<ReturnType<typeof startRecording> | null>(null)
   const recordingId = useRef('')
+  const callId = useRef('')
   const startedAt = useRef(0)
   const offeredRef = useRef(false)
 
@@ -58,7 +60,9 @@ export function CallsScreen() {
   useEffect(() => () => { abort.current?.abort(); match.current?.close(); chain.current?.stop() }, [])
 
   const t = callTopicById(topic)!
-  const canCall = relay !== 'checking' && (relay !== null || localTest)
+  // With accounts switched on, calls need a signed-in account so recordings and reports can be kept safely.
+  const needsAccount = cloudEnabled && isDemo()
+  const canCall = !needsAccount && relay !== 'checking' && (relay !== null || localTest)
 
   async function start() {
     setError('')
@@ -84,6 +88,7 @@ export function CallsScreen() {
       const remote = await m.startAudio(chain.current.outgoing)
       if (audio.current) { audio.current.srcObject = remote; audio.current.play().catch(() => {}) }
       recordingId.current = uid()
+      callId.current = m.callId
       recorder.current = startRecording(chain.current.ctx, chain.current.outgoing, remote)
       startedAt.current = Date.now()
       setSeconds(0)
@@ -114,7 +119,11 @@ export function CallsScreen() {
     setStage('after')
     if (rec) {
       const { blob, mime } = await rec.stop()
-      if (blob.size) await saveRecording({ id: recordingId.current, accountId: currentAccountId() ?? '', date: new Date().toISOString(), topic, mime, blob }).catch(() => {})
+      if (!blob.size) return
+      const r: Recording = { id: recordingId.current, accountId: currentAccountId() ?? '', date: new Date().toISOString(), topic, mime, blob, callId: callId.current }
+      // Keep it on the phone until it's safely uploaded; a failed upload is retried at the next start.
+      await saveRecording(r).catch(() => {})
+      if (await uploadRecording(r).catch(() => false)) await deleteRecording(r.id).catch(() => {})
     }
   }
 
@@ -153,8 +162,8 @@ export function CallsScreen() {
           <p className="muted">A short, anonymous voice call with someone else working on the same thing. You both get prompts, so nobody has to think of what to say.</p>
           <div className="call-facts small">
             <span><Glyph e="🔒" /> Nicknames only. You’ll be <b>{me.current}</b>.</span>
-            <span><Glyph e="🛰️" /> Audio goes through a relay, so neither of you sees the other’s IP address.</span>
-            <span><Glyph e="⏺️" /> Recorded on both phones, deleted after {KEEP_DAYS} days unless reported.</span>
+            <span><Glyph e="🛡️" /> Your partner never sees your name, number or location. Only your voice and nickname.</span>
+            <span><Glyph e="⏺️" /> Recorded on both phones and kept privately for {KEEP_DAYS} days, unless reported.</span>
           </div>
 
           <h2 className="section-title">What do you want to practise?</h2>
@@ -174,7 +183,8 @@ export function CallsScreen() {
 
           <Card><RatingSlider label="How anxious do you feel about this call?" value={before} onChange={setBefore} low="Calm" high="Extreme" /></Card>
 
-          {relay === null && (
+          {needsAccount && <Card><p className="small"><b>Calls need an account.</b> Exit the demo and create a free account to call a practice partner.</p></Card>}
+          {!needsAccount && relay === null && (
             <Card className="stack-s">
               <p className="small"><b>Calls aren’t switched on yet.</b> They need the private call relay, which hasn’t been set up on this server.</p>
               {import.meta.env.DEV && <Toggle label="Test on this computer without the relay" detail="Developer testing only. IP addresses aren’t hidden in this mode." checked={localTest} onChange={setLocalTest} />}
@@ -248,7 +258,7 @@ export function CallsScreen() {
         </div>
       )}
 
-      <ReportSheet open={reportOpen} partner={partner} topic={t.title} recordingId={recordingId.current}
+      <ReportSheet open={reportOpen} partner={partner} topic={t.title} topicId={topic} callId={callId.current}
         onClose={() => setReportOpen(false)}
         onReported={() => {
           setReported(true)
@@ -272,7 +282,9 @@ function Guidelines() {
         <p><b>Stay anonymous.</b> Don’t ask for or share names, schools, workplaces, addresses or social media during the call. After the call you can both choose to connect.</p>
         <p><b>No harassment, hate, sexual content or pressure.</b> Leave any call at any time, and report anything that feels wrong.</p>
         <p><b>This isn’t a crisis line.</b> If you’re in danger or thinking about harming yourself, <button className="link-btn" onClick={() => push({ name: 'safety', crisis: true })}>get urgent help here</button>.</p>
-        <p><b>Calls are recorded</b> on both phones, so there’s a record if someone reports a problem. Recordings stay on the phone, are never uploaded by Bolder, and are deleted after {KEEP_DAYS} days.</p>
+        <p><b>Calls are recorded</b> on both phones, so there’s a record if someone reports a problem. {cloudEnabled
+          ? <>Each phone uploads its recording to private storage that no user can open, not even you. They’re deleted after {KEEP_DAYS} days, unless the call is reported, when a moderator reviews them.</>
+          : <>Recordings stay on the phone and are deleted after {KEEP_DAYS} days.</>}</p>
       </Card>
       <Toggle label="I am 18 or older" checked={adult} onChange={setAdult} />
       <Toggle label="I’ll follow these guidelines" checked={rules} onChange={setRules} />
@@ -283,30 +295,49 @@ function Guidelines() {
   )
 }
 
-function ReportSheet({ open, onClose, onReported, partner, topic, recordingId }: {
-  open: boolean; onClose: () => void; onReported: () => void; partner: string; topic: string; recordingId: string
+function ReportSheet({ open, onClose, onReported, partner, topic, topicId, callId }: {
+  open: boolean; onClose: () => void; onReported: () => void; partner: string; topic: string; topicId: string; callId: string
 }) {
   const [reasons, setReasons] = useState<string[]>([])
   const [details, setDetails] = useState('')
-  const submit = () => {
-    const body = [
-      'Bolder practice call report', '',
-      `When: ${new Date().toLocaleString()}`, `Topic: ${topic}`, `Their nickname: ${partner || 'unknown'}`,
-      `Reasons: ${reasons.join(', ') || 'not given'}`, '', `What happened: ${details || '(not given)'}`, '',
-      `Recording reference: ${recordingId || 'none'} (kept on the reporter’s phone for ${KEEP_DAYS} days)`,
-    ].join('\n')
-    if (REPORT_EMAIL) window.location.href = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent('Bolder call report')}&body=${encodeURIComponent(body)}`
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const toServer = !!supabase && !isDemo()
+
+  async function submit() {
+    if (busy) return
+    setError('')
+    if (toServer && supabase) {
+      setBusy(true)
+      const { error: e } = await supabase.from('reports').insert({
+        call_id: callId, partner_nickname: partner.slice(0, 40) || null, topic: topicId, reasons, details: details.trim().slice(0, 2000) || null,
+      })
+      setBusy(false)
+      if (e) { setError('Your report couldn’t be sent. Check your connection and try again.'); return }
+      toast('Report sent. Thank you for telling us.')
+    } else {
+      const body = [
+        'Bolder practice call report', '',
+        `When: ${new Date().toLocaleString()}`, `Topic: ${topic}`, `Their nickname: ${partner || 'unknown'}`,
+        `Reasons: ${reasons.join(', ') || 'not given'}`, '', `What happened: ${details || '(not given)'}`, '',
+        `Call reference: ${callId || 'none'}`,
+      ].join('\n')
+      if (REPORT_EMAIL) window.location.href = `mailto:${REPORT_EMAIL}?subject=${encodeURIComponent('Bolder call report')}&body=${encodeURIComponent(body)}`
+    }
     onReported()
   }
   return (
     <Sheet open={open} onClose={onClose} label="Report">
       <h2>Report {partner || 'this call'}</h2>
-      <p className="small muted">Reporting ends the call. Your recording is kept on this phone so it can be checked.</p>
+      <p className="small muted">{toServer
+        ? 'Reporting ends the call. The recordings of this call are kept for a moderator to review, and your partner isn’t told who reported them.'
+        : 'Reporting ends the call.'}</p>
       <div className="wrap">{REASONS.map((r) => <Chip key={r} selected={reasons.includes(r)} onClick={() => setReasons(reasons.includes(r) ? reasons.filter((x) => x !== r) : [...reasons, r])}>{r}</Chip>)}</div>
       <TextField label="What happened? (optional)" value={details} onChange={setDetails} placeholder="A few words is enough" />
-      {!REPORT_EMAIL && <p className="tiny faint">Sending reports isn’t set up on this server yet, so this report stays on your phone.</p>}
+      {!toServer && !REPORT_EMAIL && <p className="tiny faint">Sending reports isn’t set up on this server yet.</p>}
       {reasons.includes('Seemed in danger') && <button className="btn btn-secondary" onClick={() => push({ name: 'safety', crisis: true })}>See emergency numbers</button>}
-      <button className="btn btn-danger" onClick={submit}>Report{REPORT_EMAIL ? ' by email' : ''}</button>
+      {error && <p className="small" role="alert" style={{ color: 'var(--intense)' }}>{error}</p>}
+      <button className="btn btn-danger" onClick={submit} disabled={busy}>{busy ? 'Sending…' : `Report${!toServer && REPORT_EMAIL ? ' by email' : ''}`}</button>
     </Sheet>
   )
 }

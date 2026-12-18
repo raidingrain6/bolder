@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
+    "@supabase/supabase-js": "^2.120.1",
     "lucide-react": "^1.94.0",
     "peerjs": "^1.5.5",
     "react": "^19.3.1",

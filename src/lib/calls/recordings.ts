@@ -1,12 +1,17 @@
-// Call recordings, kept only on this device (IndexedDB) and deleted after 7 days.
-// They exist so that, if someone reports a call, there is a record of what happened.
-// Nothing here is uploaded anywhere.
+// Call recordings. They exist so that, if someone reports a call, there's a record of what happened.
+//
+// Each recording is saved on the phone first (IndexedDB), then, for signed-in accounts, uploaded to the
+// private call-recordings bucket and removed from the phone. Users can upload but never read that bucket.
+// The server deletes recordings after 7 days unless the call was reported (api/cleanup.ts). Anything
+// that couldn't be uploaded is retried at the next start and dropped from the phone after 7 days.
+
+import { supabase } from '../cloud/client'
 
 export const KEEP_DAYS = 7
 const DB = 'bolder-calls'
 const STORE = 'recordings'
 
-export interface Recording { id: string; accountId: string; date: string; topic: string; mime: string; blob: Blob }
+export interface Recording { id: string; accountId: string; date: string; topic: string; mime: string; blob: Blob; callId?: string }
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -37,6 +42,32 @@ export async function purgeOldRecordings(now = Date.now()): Promise<number> {
   const old = (await allRecordings()).filter((r) => new Date(r.date).getTime() < cutoff)
   await Promise.all(old.map((r) => deleteRecording(r.id)))
   return old.length
+}
+
+/** Upload one recording to the account's private folder. True when it's safely on the server. */
+export async function uploadRecording(r: Recording): Promise<boolean> {
+  if (!supabase || !r.callId) return false
+  const { data } = await supabase.auth.getSession()
+  const userId = data.session?.user.id
+  if (!userId || userId !== r.accountId) return false
+  const type = r.mime.split(';')[0] || 'audio/webm'
+  const ext = type === 'audio/mp4' ? 'm4a' : type === 'audio/ogg' ? 'ogg' : 'webm'
+  const path = `${userId}/${r.callId}-${r.id}.${ext}`
+  const up = await supabase.storage.from('call-recordings').upload(path, r.blob, { contentType: type, upsert: false })
+  // "Already exists" means an earlier try got the file up but not the row; carry on and add the row.
+  if (up.error && !/exists|duplicate/i.test(up.error.message)) return false
+  const row = await supabase.from('call_recordings').insert({ call_id: r.callId, user_id: userId, path, topic: r.topic })
+  if (row.error && !/duplicate/i.test(row.error.message)) return false
+  return true
+}
+
+/** At start-up: upload recordings still waiting on this phone, then drop any older than 7 days. */
+export async function syncRecordings(now = Date.now()): Promise<void> {
+  if (typeof indexedDB === 'undefined') return
+  for (const r of await allRecordings()) {
+    if (r.callId && (await uploadRecording(r).catch(() => false))) await deleteRecording(r.id)
+  }
+  await purgeOldRecordings(now)
 }
 
 /** Mixes both sides of the call into one audio file. */

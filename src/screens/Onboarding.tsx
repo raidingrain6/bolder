@@ -102,7 +102,7 @@ export function Onboarding() {
               <p className="muted">What we can say: many people find that regular, gradual practice makes anxiety less intense and less in charge of their choices. Progress is rarely a straight line, and that’s normal.</p>
             </Card>
             <Card className="stack">
-              <Toggle label="I’m struggling a lot right now" detail="Optional. This is private and stays on your phone." checked={struggling} onChange={setStruggling} />
+              <Toggle label="I’m struggling a lot right now" detail="Optional. Private: only you can see this." checked={struggling} onChange={setStruggling} />
               {struggling && (
                 <div className="stack-s">
                   <p className="small">Thank you for sharing. Bolder can still help, and talking to a professional could help a lot too. Effective treatment for social anxiety exists.</p>
@@ -207,7 +207,7 @@ export function Onboarding() {
                 ))}
               </ul>
             </Card>
-            <p className="small faint" style={{ textAlign: 'center' }}>Everything stays on your phone. No account needed.</p>
+            <p className="small faint" style={{ textAlign: 'center' }}>Private: only you can see what you write. No ads, no tracking.</p>
           </>
         )}
       </div>
