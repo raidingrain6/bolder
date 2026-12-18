@@ -22,7 +22,7 @@ export function ProgramPicker({ compact = false }: { compact?: boolean }) {
       {!compact && <p className="small muted">Pick one thing you’d like to feel more comfortable with. Bolder builds it up gradually over a few weeks, at your pace.</p>}
       {PROGRAMS.map((p) => (
         <button key={p.id} className="card card-pressable row" onClick={() => push({ name: 'programIntro', id: p.id })} data-testid={`program-${p.id}`}>
-          <span style={{ fontSize: 30, width: 40, textAlign: 'center' }} aria-hidden><Glyph e={p.icon} /></span>
+          <span className="icon-tile" aria-hidden><Glyph e={p.icon} /></span>
           <span className="grow">
             <span className="bold" style={{ display: 'block' }}>{p.title}</span>
             <span className="small muted">{p.stages.length} stages · usually {p.weeks}</span>
@@ -63,7 +63,7 @@ export function ProgramIntroScreen({ id }: { id: string }) {
 
   return (
     <Page title="Programme">
-      <span style={{ fontSize: 48 }} aria-hidden><Glyph e={program.icon} /></span>
+      <span className="icon-tile xl" aria-hidden><Glyph e={program.icon} /></span>
       <h1>{program.title}</h1>
       <p className="muted" style={{ fontSize: 18 }}>{program.summary}</p>
       <div className="wrap"><Tag>{program.stages.length} stages</Tag><Tag color="var(--calm)">Usually {program.weeks}</Tag></div>
@@ -124,7 +124,7 @@ export function ProgramView() {
     <div className="stack">
       <Card className="stack-s">
         <div className="row">
-          <span style={{ fontSize: 34 }} aria-hidden><Glyph e={program.icon} /></span>
+          <span className="icon-tile lg" aria-hidden><Glyph e={program.icon} /></span>
           <div className="grow">
             <p className="bold">{program.title}</p>
             <p className="small muted">Stage {s.stageIndex + 1} of {program.stages.length}: {stage.title}</p>
@@ -169,7 +169,7 @@ export function ProgramView() {
         ))}
         {lesson && (
           <button className="card card-pressable row flat" onClick={() => push({ name: 'lesson', id: lesson.id })}>
-            <span aria-hidden style={{ fontSize: 22 }}><Glyph e={lesson.icon} /></span>
+            <span className="icon-tile" aria-hidden><Glyph e={lesson.icon} /></span>
             <span className="grow small">Stage reading: <b>{lesson.title}</b></span>
             <Icon name="chevron" size={18} />
           </button>
@@ -231,7 +231,7 @@ function FinishedView({ program }: { program: Program }) {
   return (
     <div className="stack">
       <Card className="stack-s" style={{ textAlign: 'center' }}>
-        <span style={{ fontSize: 44 }} aria-hidden><Glyph e="🏁" /></span>
+        <span className="icon-tile xl" aria-hidden><Glyph e="🏁" /></span>
         <p className="bold" style={{ fontSize: 18 }}>You finished “{program.title}”</p>
         <p className="small muted">{change > 0 ? `Your fear rating went from ${c[0].suds} to ${c[c.length - 1].suds}.` : 'Finishing is an achievement in itself, whatever the numbers say.'} Keep using these skills now and then; practice is what keeps progress going.</p>
       </Card>
@@ -253,7 +253,7 @@ export function TodayProgramCard() {
   if (!state || !program || state.finishedAt) {
     return (
       <button className="card card-pressable row" onClick={() => push({ name: 'programs' })} data-testid="today-programs">
-        <span style={{ fontSize: 28 }} aria-hidden><Glyph e="🧭" /></span>
+        <span className="icon-tile" aria-hidden><Glyph e="🧭" /></span>
         <span className="grow">
           <span className="bold" style={{ display: 'block' }}>{state?.finishedAt ? 'Pick your next programme' : 'Work on one thing over a few weeks'}</span>
           <span className="small muted">Guided programmes build up gradually, at your pace.</span>

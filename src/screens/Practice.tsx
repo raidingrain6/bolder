@@ -3,9 +3,7 @@ import { useEffect, useState } from 'react'
 import { CallsEntryCard } from './Calls'
 import { LEVELS, MAX_LEVEL, challengesAtLevel } from '../content/ladder'
 import { sources } from '../content/citations'
-import {
-  Bar, Card, Chip, Icon, Page, RatingSlider, Segmented, Tag, TextField, WhyThisWorks, distressColor,
-} from '../components/ui'
+import { Bar, Card, Chip, Icon, Page, RatingSlider, Segmented, Tag, TextField, WhyThisWorks, distressColor, toast, EmptyState } from '../components/ui'
 import {
   COMPLETIONS_TO_UNLOCK, RECOMMENDED_REPS, computeStats, fearPlan, fearRef, ladderRef, levelForSuds, progressTowardUnlock,
   resolveChallenge, shouldSuggestMastery, suggestion,
@@ -62,7 +60,7 @@ function LadderView() {
           <Card key={lvl.level} className="stack-s" style={unlocked ? undefined : { opacity: 0.75 }}>
             <div className="row-between">
               <div className="row">
-                <span className="plan-icon" aria-hidden style={{ fontWeight: 800 }}>{unlocked ? lvl.level : <Icon name="lock" size={18} />}</span>
+                <span className="plan-icon" aria-hidden style={{ fontWeight: 700 }}>{unlocked ? lvl.level : <Icon name="lock" size={18} />}</span>
                 <div>
                   <p className="bold">Level {lvl.level}: {lvl.title}</p>
                   <p className="small muted">{lvl.summary}</p>
@@ -76,7 +74,7 @@ function LadderView() {
                 return (
                   <button key={c.id} className="plan-row" onClick={() => push({ name: 'challenge', ref: ladderRef(c.id) })}
                     aria-label={`${c.title}${count ? `, done ${count} times` : ''}`}>
-                    <span aria-hidden style={{ fontSize: 20, width: 28, textAlign: 'center' }}><Glyph e={DOMAINS[c.domain].icon} /></span>
+                    <span className="icon-tile" aria-hidden><Glyph e={DOMAINS[c.domain].icon} /></span>
                     <span className="grow">{c.title}{c.mishap && <span className="tiny faint"> · mishap test</span>}</span>
                     {count > 0 ? <Tag color="var(--success)">✓ {count}</Tag> : <Icon name="chevron" size={18} />}
                   </button>
@@ -318,11 +316,7 @@ function FearList() {
     <div className="stack">
       <p className="small muted">List situations you avoid and rate how scary each one feels (0–100). Bolder orders them from easiest to hardest and puts your active one into your daily plan.</p>
       {plan.length === 0 && (
-        <Card className="stack-s" style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: 36 }} aria-hidden><Glyph e="🪜" /></p>
-          <p className="bold">Build your own ladder</p>
-          <p className="small muted">Add a few situations you tend to avoid. Start with whatever comes to mind.</p>
-        </Card>
+        <EmptyState icon="🪜" title="Build your own ladder">Add a few situations you tend to avoid. Start with whatever comes to mind.</EmptyState>
       )}
       {plan.map(({ fear, status, level }) => (
         <button key={fear.id} className="card card-pressable row" onClick={() => push({ name: 'fear', id: fear.id })}>
@@ -369,7 +363,7 @@ export function FearDetailScreen({ id }: { id: string }) {
       )}
       {!fear.mastered && <button className="btn btn-primary" onClick={() => push({ name: 'challenge', ref: fearRef(fear.id) })}>Practise this now (level {levelForSuds(fear.currentSuds)})</button>}
       {fear.mastered && <button className="btn btn-secondary" onClick={() => saveFear({ ...fear, mastered: false })}>Move back to active</button>}
-      <button className="btn btn-danger" onClick={() => { if (confirm(`Delete “${fear.title}”?`)) { deleteFear(fear.id); pop() } }}>
+      <button className="btn btn-danger" onClick={() => { if (confirm(`Delete “${fear.title}”?`)) { deleteFear(fear.id); toast('Situation deleted'); pop() } }}>
         <Icon name="trash" /> Delete
       </button>
     </Page>
@@ -388,6 +382,7 @@ export function FearEditor({ id }: { id?: string }) {
     const savedId = saveFear(existing
       ? { ...existing, title: title.trim(), notes: notes.trim(), domain, currentSuds: suds }
       : { title: title.trim(), notes: notes.trim(), domain, initialSuds: suds, currentSuds: suds })
+    toast(existing ? 'Changes saved' : 'Added to your ladder')
     if (existing) pop()
     else replace({ name: 'fear', id: savedId })
   }

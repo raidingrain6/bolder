@@ -2,7 +2,7 @@ import { Glyph } from '../components/Glyph'
 import { useState } from 'react'
 import { ACCENTS } from '../content/achievements'
 import { ALL_SOURCES, formatCitation } from '../content/citations'
-import { Card, Chip, EvidenceBadge, Page, Segmented, TextField, Toggle } from '../components/ui'
+import { Card, Chip, EvidenceBadge, Page, Segmented, TextField, Toggle, toast } from '../components/ui'
 import { MODEL_OPTIONS } from '../lib/coach'
 import { push, resetNav } from '../lib/nav'
 import { downloadCalendarReminder, requestNotificationPermission, scheduleReminderCheck } from '../lib/reminders'
@@ -40,6 +40,7 @@ export function SettingsScreen() {
     a.download = `bolder-export-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
+    toast('Export downloaded')
   }
 
   return (

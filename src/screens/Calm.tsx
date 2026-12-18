@@ -32,7 +32,7 @@ function CalmList() {
       <div className="stack-s">
         {CALM_TOOLS.map((t) => (
           <button key={t.id} className="card card-pressable row" onClick={() => { haptic('tap'); push({ name: 'calmTool', id: t.id }) }}>
-            <span style={{ fontSize: 28, width: 36, textAlign: 'center' }} aria-hidden><Glyph e={t.icon} /></span>
+            <span className="icon-tile calm" aria-hidden><Glyph e={t.icon} /></span>
             <span className="grow">
               <span className="bold" style={{ display: 'block' }}>{t.title}</span>
               <span className="small muted">{t.subtitle}</span>
@@ -41,8 +41,8 @@ function CalmList() {
           </button>
         ))}
       </div>
-      <button className="card card-pressable row" style={{ borderColor: 'rgba(242,139,168,.5)' }} onClick={() => push({ name: 'safety', crisis: true })}>
-        <span style={{ fontSize: 24 }} aria-hidden><Glyph e="☎️" /></span>
+      <button className="card card-pressable row card-crisis" onClick={() => push({ name: 'safety', crisis: true })}>
+        <span className="icon-tile" aria-hidden><Glyph e="☎️" /></span>
         <span className="grow"><span className="bold" style={{ display: 'block' }}>If you’re in crisis</span><span className="small muted">Emergency numbers and helplines for your country</span></span>
       </button>
     </>
@@ -82,7 +82,7 @@ export function CalmToolScreen({ id }: { id: string }) {
           {tool.kind === 'grounding' && <Grounding steps={tool.steps ?? []} />}
           {tool.kind === 'steps' && <GuidedSteps steps={tool.steps ?? []} />}
           {tool.caution && <p className="small" style={{ color: 'var(--intense)' }}><Glyph e="⚠️" /> {tool.caution}</p>}
-          <button className="btn btn-primary" onClick={() => (rate ? setStage('after') : finish())}>I’m done</button>
+          <button className={`btn ${tool.kind === 'breath' ? 'btn-ghost' : 'btn-primary'}`} onClick={() => (rate ? setStage('after') : finish())}>I’m done</button>
         </>
       )}
       {stage === 'after' && (
@@ -155,7 +155,7 @@ function Breathing({ tool }: { tool: CalmTool }) {
       </div>
       <p className="small muted">{finished ? `${rounds} rounds complete` : running ? `Round ${Math.floor(i / phases.length) + 1} of ${rounds}` : `${rounds} rounds · about ${Math.round((phases.reduce((s, p) => s + p.seconds, 0) * rounds) / 60)} min`}</p>
       {!finished && (
-        <button className="btn btn-secondary" style={{ maxWidth: 220 }} onClick={() => setRunning(!running)}>{running ? 'Pause' : i > 0 ? 'Resume' : 'Start'}</button>
+        <button className={`btn ${running ? 'btn-secondary' : 'btn-primary'} btn-compact`} onClick={() => setRunning(!running)}>{running ? 'Pause' : i > 0 ? 'Resume' : 'Start'}</button>
       )}
     </div>
   )
@@ -165,7 +165,7 @@ function Grounding({ steps }: { steps: string[] }) {
   const counts = [5, 4, 3, 2, 1]
   const [step, setStep] = useState(0)
   const [taps, setTaps] = useState(0)
-  if (step >= steps.length) return <Card className="stack-s" style={{ textAlign: 'center' }}><p style={{ fontSize: 40 }} aria-hidden><Glyph e="🌿" /></p><p className="bold">You’re here, in this moment.</p></Card>
+  if (step >= steps.length) return <Card className="stack-s" style={{ textAlign: 'center' }}><span className="icon-tile lg calm" aria-hidden><Glyph e="🌿" /></span><p className="bold">You’re here, in this moment.</p></Card>
   const need = counts[step]
   return (
     <Card className="stack" style={{ textAlign: 'center' }}>

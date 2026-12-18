@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { ACCENTS } from './content/achievements'
-import { CelebrationHost, Icon } from './components/ui'
+import { CelebrationHost, Icon, ToastHost } from './components/ui'
 import { haptic } from './lib/haptics'
 import { resetNav, setTab, useNav, type Screen, type Tab } from './lib/nav'
 import { scheduleReminderCheck } from './lib/reminders'
@@ -92,7 +92,7 @@ export default function App() {
   const top = stack[stack.length - 1]
   if (!accountId) return <div className="app"><AuthScreen /></div>
   if (!data.onboarded) {
-    return <div className="app">{top ? renderScreen(top) : <Onboarding />}<CelebrationHost /></div>
+    return <div className="app">{top ? renderScreen(top) : <Onboarding />}<CelebrationHost /><ToastHost /></div>
   }
 
   return (
@@ -123,6 +123,7 @@ export default function App() {
       )}
       {stack.map((s, i) => <div key={i} style={{ display: i === stack.length - 1 ? 'block' : 'none' }}>{renderScreen(s)}</div>)}
       <CelebrationHost />
+      <ToastHost />
     </div>
   )
 }

@@ -1,7 +1,6 @@
-import { Glyph } from '../components/Glyph'
 import { useMemo, useState } from 'react'
 import { sources } from '../content/citations'
-import { Bar, Card, Chip, Icon, Page, RatingSlider, TextField, WhyThisWorks } from '../components/ui'
+import { Bar, Card, Chip, Icon, Page, RatingSlider, TextField, WhyThisWorks, toast, EmptyState } from '../components/ui'
 import { detectDistortions } from '../lib/coach'
 import { push, replace } from '../lib/nav'
 import { isCrisis } from '../lib/safety'
@@ -16,11 +15,7 @@ export function JournalList() {
       <p className="small muted">A thought record helps you catch an anxious thought, check it against the evidence, and find a more balanced view.</p>
       <button className="btn btn-primary" onClick={() => push({ name: 'recordNew' })} data-testid="journal-new"><Icon name="plus" /> New thought record</button>
       {records.length === 0 && (
-        <Card className="stack-s" style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: 36 }} aria-hidden><Glyph e="📝" /></p>
-          <p className="bold">No entries yet</p>
-          <p className="small muted">Next time a social moment bothers you, write it down here. It takes about five minutes.</p>
-        </Card>
+        <EmptyState icon="📝" title="No entries yet">Next time a social moment bothers you, write it down here. It takes about five minutes.</EmptyState>
       )}
       {records.map((r) => (
         <button key={r.id} className="card card-pressable stack-s" onClick={() => push({ name: 'record', id: r.id })}>
@@ -53,7 +48,7 @@ export function ThoughtRecordEditor() {
     saveRecord({ ...r, situation: r.situation.trim(), thought: r.thought.trim() })
     const text = [r.situation, r.thought, r.evidenceFor, r.evidenceAgainst, r.balancedThought, r.outcome].join(' ')
     if (isCrisis(text)) replace({ name: 'safety', crisis: true })
-    else history.back()
+    else { toast('Thought record saved'); history.back() }
   }
 
   return (
@@ -149,7 +144,7 @@ export function JournalRecordScreen({ id }: { id: string }) {
       {rows.map(([k, v]) => (
         <Card key={k} className="stack-s flat"><span className="kicker">{k}</span><p style={{ whiteSpace: 'pre-wrap' }}>{v}</p></Card>
       ))}
-      <button className="btn btn-danger" onClick={() => { if (confirm('Delete this entry? This can’t be undone.')) { deleteRecord(r.id); history.back() } }}><Icon name="trash" /> Delete entry</button>
+      <button className="btn btn-danger" onClick={() => { if (confirm('Delete this entry? This can’t be undone.')) { deleteRecord(r.id); toast('Entry deleted'); history.back() } }}><Icon name="trash" /> Delete entry</button>
     </Page>
   )
 }

@@ -45,12 +45,12 @@ export function TodayTab() {
     setSheet({ item, prompt })
   }
 
-  const rows: { item: PlanItem; icon: string; bg: string; kicker: string; title: string; sub?: string; onOpen: () => void }[] = [
-    { item: 'lesson', icon: '💡', bg: 'color-mix(in srgb, var(--caution) 18%, transparent)', kicker: `Lesson · ${lesson?.minutes ?? 2} min`, title: lesson?.title ?? 'Lesson', onOpen: () => push({ name: 'lesson', id: plan.lessonId, fromPlan: true }) },
-    { item: 'challenge', icon: challenge?.personal ? '🎯' : '🪜', bg: 'var(--accent-soft)', kicker: `Challenge · Level ${plan.challengeLevel}`, title: challenge?.title ?? 'Challenge', sub: s.kind === 'consolidate' ? 'A steadying step today' : undefined, onOpen: () => push({ name: 'challenge', ref: plan.challengeRef }) },
-    { item: 'reflection', icon: '📖', bg: 'color-mix(in srgb, var(--calm) 16%, transparent)', kicker: 'Reflection', title: promptById(REFLECTIONS, plan.reflectionId)?.title ?? '', onOpen: () => openPrompt('reflection', promptById(REFLECTIONS, plan.reflectionId)) },
-    { item: 'exercise', icon: '🧘', bg: 'color-mix(in srgb, var(--success) 16%, transparent)', kicker: 'Confidence exercise', title: promptById(EXERCISES, plan.exerciseId)?.title ?? '', onOpen: () => openPrompt('exercise', promptById(EXERCISES, plan.exerciseId)) },
-    { item: 'conversation', icon: '💬', bg: 'color-mix(in srgb, var(--intense) 14%, transparent)', kicker: 'Conversation prompt', title: promptById(CONVERSATION_PROMPTS, plan.conversationId)?.title ?? '', onOpen: () => openPrompt('conversation', promptById(CONVERSATION_PROMPTS, plan.conversationId)) },
+  const rows: { item: PlanItem; icon: string; kicker: string; title: string; sub?: string; onOpen: () => void }[] = [
+    { item: 'lesson', icon: '💡', kicker: `Lesson · ${lesson?.minutes ?? 2} min`, title: lesson?.title ?? 'Lesson', onOpen: () => push({ name: 'lesson', id: plan.lessonId, fromPlan: true }) },
+    { item: 'challenge', icon: challenge?.personal ? '🎯' : '🪜', kicker: `Challenge · Level ${plan.challengeLevel}`, title: challenge?.title ?? 'Challenge', sub: s.kind === 'consolidate' ? 'A steadying step today' : undefined, onOpen: () => push({ name: 'challenge', ref: plan.challengeRef }) },
+    { item: 'reflection', icon: '📖', kicker: 'Reflection', title: promptById(REFLECTIONS, plan.reflectionId)?.title ?? '', onOpen: () => openPrompt('reflection', promptById(REFLECTIONS, plan.reflectionId)) },
+    { item: 'exercise', icon: '🧘', kicker: 'Confidence exercise', title: promptById(EXERCISES, plan.exerciseId)?.title ?? '', onOpen: () => openPrompt('exercise', promptById(EXERCISES, plan.exerciseId)) },
+    { item: 'conversation', icon: '💬', kicker: 'Conversation prompt', title: promptById(CONVERSATION_PROMPTS, plan.conversationId)?.title ?? '', onOpen: () => openPrompt('conversation', promptById(CONVERSATION_PROMPTS, plan.conversationId)) },
   ]
 
   return (
@@ -74,7 +74,7 @@ export function TodayTab() {
               <Tag><Glyph e="⭐" /> Level {stats.level} · {stats.xp} XP</Tag>
             </span>
           </span>
-          <span className="small" style={{ color: '#fbc4da', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 2 }}>Progress <Icon name="chevron" size={14} /></span>
+          <span className="small tree-link">Progress <Icon name="chevron" size={14} /></span>
         </span>
       </button>
 
@@ -88,7 +88,7 @@ export function TodayTab() {
           <button key={r.item} className="plan-row" onClick={r.onOpen}
             data-testid={`plan-${r.item}`}
             aria-label={`${r.kicker}: ${r.title}${plan.done[r.item] ? ', done' : ''}`}>
-            <span className="plan-icon" style={{ ['--icon-bg' as string]: r.bg }} aria-hidden><Glyph e={r.icon} /></span>
+            <span className="plan-icon" aria-hidden><Glyph e={r.icon} /></span>
             <span className="grow">
               <span className="kicker" style={{ display: 'block' }}>{r.kicker}</span>
               <span className="bold" style={{ display: 'block' }}>{r.title}</span>
@@ -107,8 +107,8 @@ export function TodayTab() {
         {missions.map((m) => (
           <div key={m.id} className="stack-s">
             <div className="row-between small">
-              <span><span aria-hidden><Glyph e={m.icon} /></span> {m.title}</span>
-              <span className="bold">{m.progress}/{m.target}{m.progress >= m.target ? ' ✓' : ''}</span>
+              <span className="row-inline"><Glyph e={m.icon} /> {m.title}</span>
+              <span className="bold">{m.progress}/{m.target}</span>
             </div>
             <Bar value={m.progress / m.target} color={m.progress >= m.target ? 'var(--success)' : undefined} />
           </div>

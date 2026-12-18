@@ -162,7 +162,7 @@ export function Onboarding() {
                 return (
                   <button key={p.id} className="chip" aria-pressed={programId === p.id} onClick={() => setProgramId(programId === p.id ? null : p.id)}
                     style={{ justifyContent: 'flex-start', borderRadius: 14, padding: '12px 14px', textAlign: 'left' }}>
-                    <span aria-hidden style={{ fontSize: 22 }}><Glyph e={p.icon} /></span>
+                    <span className="icon-tile" aria-hidden><Glyph e={p.icon} /></span>
                     <span className="grow">{p.title}<span className="tiny" style={{ display: 'block', fontWeight: 400, opacity: 0.8 }}>{p.stages.length} stages · usually {p.weeks}{suggested ? ' · fits your goals' : ''}</span></span>
                   </button>
                 )

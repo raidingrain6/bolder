@@ -1,6 +1,6 @@
 import { Glyph } from '../components/Glyph'
 import { useEffect, useRef, useState } from 'react'
-import { Icon, NotTherapyFootnote, Sheet } from '../components/ui'
+import { Icon, NotTherapyFootnote, Sheet, toast } from '../components/ui'
 import { GREETING, MENU_CHOICES, MODEL_OPTIONS, cloudReply, coachTurn, type CoachContext } from '../lib/coach'
 import { activeFear, computeStats, resolveChallenge } from '../lib/engines'
 import { haptic } from '../lib/haptics'
@@ -139,7 +139,7 @@ export function CoachTab() {
       <Sheet open={menu} onClose={() => setMenu(false)} label="Coach options">
         <h2>Coach options</h2>
         <button className="btn btn-secondary" onClick={() => { setMenu(false); push({ name: 'settings' }) }}>Coach settings (AI model, cloud)</button>
-        <button className="btn btn-danger" onClick={() => { if (confirm('Clear the whole conversation?')) clearCoach(); setMenu(false) }}>Clear conversation</button>
+        <button className="btn btn-danger" onClick={() => { if (confirm('Clear the whole conversation?')) { clearCoach(); toast('Conversation cleared') } setMenu(false) }}>Clear conversation</button>
       </Sheet>
     </div>
   )

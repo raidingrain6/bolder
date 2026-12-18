@@ -4,7 +4,7 @@ import {
   Tooltip, XAxis, YAxis, Cell,
 } from 'recharts'
 import { ACCENTS, ACHIEVEMENTS } from '../content/achievements'
-import { Card, Icon, Page, Ring, Stat, Tag } from '../components/ui'
+import { Card, Icon, Page, Ring, Stat, Tag, EmptyState } from '../components/ui'
 import { TreeScene } from '../components/Tree'
 import { SUDS_PER_ORB, TREE_STAGES, treeState } from '../lib/tree'
 import { currentAccountId } from '../lib/store'
@@ -62,11 +62,7 @@ export function ProgressScreen() {
       </div>
 
       {logs.length === 0 ? (
-        <Card className="stack-s" style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: 36 }} aria-hidden><Glyph e="📈" /></p>
-          <p className="bold">Your charts will appear here</p>
-          <p className="small muted">Log your first challenge to start seeing how your anxiety before and after changes over time.</p>
-        </Card>
+        <EmptyState icon="📈" title="Your charts will appear here">Log your first challenge to start seeing how your anxiety before and after changes over time.</EmptyState>
       ) : (
         <>
           <Card className="chart-card stack-s" role="figure" aria-label={`Anxiety around your last ${recent.length} challenges. Average before ${stats.avgBefore?.toFixed(1)}, after ${stats.avgAfter?.toFixed(1)} out of 10.`}>
@@ -149,7 +145,7 @@ export function ProgressScreen() {
         <div className="row" style={{ justifyContent: 'space-between' }}>
           {MILESTONE_TIERS.map((t) => (
             <div key={t} className="stack-s" style={{ alignItems: 'center' }}>
-              <span style={{ fontSize: 26, opacity: month >= t ? 1 : 0.3 }} aria-hidden><Glyph e={month >= t ? '🏅' : '⚪'} /></span>
+              <span className={`icon-tile${month >= t ? '' : ' locked'}`} aria-hidden><Glyph e="🏅" /></span>
               <span className="tiny">{t}</span>
             </div>
           ))}
@@ -157,7 +153,7 @@ export function ProgressScreen() {
       </Card>
 
       <button className="card card-pressable row" onClick={() => push({ name: 'achievements' })}>
-        <span style={{ fontSize: 28 }} aria-hidden><Glyph e="🏆" /></span>
+        <span className="icon-tile" aria-hidden><Glyph e="🏆" /></span>
         <span className="grow"><span className="bold" style={{ display: 'block' }}>Achievements & colours</span><span className="small muted">{Object.keys(data.achievements).length} of {ACHIEVEMENTS.length} earned</span></span>
         <Icon name="chevron" size={18} />
       </button>
@@ -219,7 +215,7 @@ export function AchievementsScreen() {
           const earned = data.achievements[a.id]
           return (
             <Card key={a.id} className="stack-s" style={{ opacity: earned ? 1 : 0.5, textAlign: 'center' }} aria-label={`${a.title}${earned ? ', earned' : ', not yet earned'}`}>
-              <span style={{ fontSize: 34, filter: earned ? undefined : 'grayscale(1)' }} aria-hidden><Glyph e={a.icon} /></span>
+              <span className={`icon-tile lg${earned ? '' : ' locked'}`} aria-hidden><Glyph e={a.icon} /></span>
               <span className="bold">{a.title}</span>
               <span className="tiny muted">{a.detail}</span>
               {earned && <span className="tiny" style={{ color: 'var(--success)' }}>{formatDate(earned)}</span>}

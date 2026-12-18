@@ -43,7 +43,7 @@ export function LearnTab() {
           <div className="grid-2">
             {TOPICS.map((t) => (
               <button key={t.id} className="card card-pressable stack-s" onClick={() => push({ name: 'topic', id: t.id })}>
-                <span style={{ fontSize: 28 }} aria-hidden><Glyph e={t.icon} /></span>
+                <span className="icon-tile" aria-hidden><Glyph e={t.icon} /></span>
                 <span className="bold">{t.title}</span>
                 <span className="tiny muted">{t.summary}</span>
               </button>

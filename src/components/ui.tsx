@@ -199,6 +199,41 @@ export function Stat({ value, label, icon }: { value: ReactNode; label: string; 
   )
 }
 
+// ---------- Empty state ----------
+
+/** One layout for every "nothing here yet" screen: icon, what it is, what to do next. */
+export function EmptyState({ icon, title, children, action }: { icon: string; title: string; children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="empty-state">
+      <span className="icon-tile lg" aria-hidden><Glyph e={icon} /></span>
+      <p className="bold">{title}</p>
+      <p className="small muted">{children}</p>
+      {action}
+    </div>
+  )
+}
+
+// ---------- Toast (quiet success confirmation) ----------
+
+type ToastListener = (msg: string) => void
+const toastListeners = new Set<ToastListener>()
+export function toast(msg: string): void { toastListeners.forEach((l) => l(msg)) }
+
+export function ToastHost() {
+  const [msg, setMsg] = useState<string | null>(null)
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined
+    const l: ToastListener = (m) => { setMsg(m); haptic('tap'); clearTimeout(t); t = setTimeout(() => setMsg(null), 2600) }
+    toastListeners.add(l)
+    return () => { toastListeners.delete(l); clearTimeout(t) }
+  }, [])
+  return (
+    <div className="toast-region" role="status" aria-live="polite">
+      {msg && <div className="toast"><Icon name="check" size={16} /> {msg}</div>}
+    </div>
+  )
+}
+
 // ---------- Evidence ----------
 
 const EVIDENCE_ICON: Record<EvidenceLevel, string> = { strong: '◆', moderate: '◇', clinical: '✚', practical: '•' }
