@@ -3,10 +3,12 @@ import { Card, Chip, RatingSlider, TextField, Toggle } from '../components/ui'
 import { haptic } from '../lib/haptics'
 import { push } from '../lib/nav'
 import { requestNotificationPermission, scheduleReminderCheck } from '../lib/reminders'
-import { ensureTodayPlan, loadDemoData, refresh, saveFear, update } from '../lib/store'
+import { PROGRAMS } from '../content/programs'
+import { focusDomains } from '../lib/engines'
+import { ensureTodayPlan, getData, refresh, saveFear, startProgram, update } from '../lib/store'
 import { GOALS, type Domain, type Goal } from '../lib/types'
 
-const PAGES = ['welcome', 'how', 'honest', 'goals', 'baseline', 'fears', 'habit', 'ready'] as const
+const PAGES = ['how', 'honest', 'goals', 'baseline', 'fears', 'program', 'habit', 'ready'] as const
 
 const FEAR_TEMPLATES: { title: string; domain: Domain; suds: number }[] = [
   { title: 'Making phone calls', domain: 'assertiveness', suds: 40 },
@@ -27,11 +29,13 @@ export function Onboarding() {
   const [anxiety, setAnxiety] = useState(6)
   const [confidence, setConfidence] = useState(4)
   const [fears, setFears] = useState<string[]>([])
-  const [name, setName] = useState('')
+  const [name, setName] = useState(() => getData().profile.name)
   const [reminders, setReminders] = useState(true)
   const [time, setTime] = useState('18:30')
   const [anchor, setAnchor] = useState('After I have lunch')
   const [struggling, setStruggling] = useState(false)
+  const [programId, setProgramId] = useState<string | null>(null)
+  const [programSuds, setProgramSuds] = useState(60)
 
   const id = PAGES[page]
   const canContinue = id !== 'goals' || goals.length > 0
@@ -55,6 +59,7 @@ export function Onboarding() {
       saveFear({ title: t.title, domain: t.domain, initialSuds: t.suds, currentSuds: t.suds })
     }
     ensureTodayPlan()
+    if (programId) startProgram(programId, programSuds)
     refresh(true)
     scheduleReminderCheck()
     window.scrollTo({ top: 0 })
@@ -71,26 +76,6 @@ export function Onboarding() {
       </div>
 
       <div className="content" key={id}>
-        {id === 'welcome' && (
-          <>
-            <div className="hero-icon" aria-hidden>🌱</div>
-            <h1 style={{ fontSize: 34, textAlign: 'center' }}>Bolder</h1>
-            <p className="muted" style={{ textAlign: 'center', fontSize: 18 }}>
-              Build social confidence one small, doable step at a time, using methods from cognitive behavioural therapy.
-            </p>
-            <Card className="stack-s">
-              {[
-                ['🪜', 'A ladder of real-world challenges that grows with you'],
-                ['🧪', 'Test your fears against what actually happens'],
-                ['📝', 'A thought journal to catch thinking traps'],
-                ['🍃', 'Calm tools for anxious moments'],
-              ].map(([icon, text]) => (
-                <div key={text} className="row"><span style={{ fontSize: 24 }} aria-hidden>{icon}</span><span>{text}</span></div>
-              ))}
-            </Card>
-          </>
-        )}
-
         {id === 'how' && (
           <>
             <div className="hero-icon" aria-hidden>🧪</div>
@@ -164,6 +149,30 @@ export function Onboarding() {
           </>
         )}
 
+        {id === 'program' && (
+          <>
+            <h1>Want a guided programme?</h1>
+            <p className="muted">Pick one thing to work on. Bolder builds it up gradually over a few weeks, at your pace, and skipping days never costs you anything. Optional: you can start one later.</p>
+            <div className="stack-s">
+              {PROGRAMS.map((p) => {
+                const suggested = p.domain && focusDomains(goals).has(p.domain)
+                return (
+                  <button key={p.id} className="chip" aria-pressed={programId === p.id} onClick={() => setProgramId(programId === p.id ? null : p.id)}
+                    style={{ justifyContent: 'flex-start', borderRadius: 14, padding: '12px 14px', textAlign: 'left' }}>
+                    <span aria-hidden style={{ fontSize: 22 }}>{p.icon}</span>
+                    <span className="grow">{p.title}<span className="tiny" style={{ display: 'block', fontWeight: 400, opacity: 0.8 }}>{p.stages.length} stages · usually {p.weeks}{suggested ? ' · fits your goals' : ''}</span></span>
+                  </button>
+                )
+              })}
+            </div>
+            {programId && (
+              <Card>
+                <RatingSlider label={`How scary does this feel right now? “${PROGRAMS.find((p) => p.id === programId)!.target}”`} value={programSuds} onChange={setProgramSuds} max={100} step={5} low="Not at all" high="Extremely" />
+              </Card>
+            )}
+          </>
+        )}
+
         {id === 'habit' && (
           <>
             <h1>Make it a habit</h1>
@@ -198,10 +207,7 @@ export function Onboarding() {
 
       {id === 'ready'
         ? <button className="btn btn-primary" onClick={finish}>Start my first day</button>
-        : <button className="btn btn-primary" onClick={next} disabled={!canContinue}>{id === 'welcome' ? 'Get started' : 'Continue'}</button>}
-      {id === 'welcome' && (
-        <button className="btn btn-ghost" onClick={() => { loadDemoData() }}>Explore with demo data</button>
-      )}
+        : <button className="btn btn-primary" onClick={next} disabled={!canContinue}>Continue</button>}
     </div>
   )
 }

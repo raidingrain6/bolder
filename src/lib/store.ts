@@ -6,12 +6,11 @@ import { ACHIEVEMENTS } from '../content/achievements'
 import { challengeById } from '../content/ladder'
 import {
   computeStats, emptyDone, exposureXP, generatePlan, ladderRef, levelTitle, planComplete,
-  planInputFor, unlockedLevel, type Stats,
+  planInputFor, programStepFor, unlockedLevel, type Stats,
 } from './engines'
 import type { AppData, CalmSession, CoachMessage, ExposureLog, Fear, PlanItem, Profile, Settings, ThoughtRecord } from './types'
 import { addDays, dayKey, uid } from './util'
-
-const KEY = 'bolder:v1'
+import { autoOpenAccountId, createAccount, dataKey, migrateLegacy, readIndex, removeAccount, setSession } from './accounts'
 
 export function defaultSettings(): Settings {
   return {
@@ -34,9 +33,9 @@ export function emptyData(): AppData {
   }
 }
 
-function load(): AppData {
+function load(id: string): AppData {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(dataKey(id))
     if (!raw) return emptyData()
     const parsed = JSON.parse(raw) as Partial<AppData>
     const base = emptyData()
@@ -50,16 +49,22 @@ function load(): AppData {
   }
 }
 
-let data: AppData = load()
+// The open profile. null means nobody is signed in (the sign-in screen shows).
+let accountId: string | null = null
+let data: AppData = emptyData()
 const listeners = new Set<() => void>()
+const notify = () => listeners.forEach((l) => l())
+const subscribe = (cb: () => void) => { listeners.add(cb); return () => { listeners.delete(cb) } }
 
 function emit() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(data))
-  } catch {
-    // Storage full or blocked (e.g. private mode). The app keeps working for this session.
+  if (accountId) {
+    try {
+      localStorage.setItem(dataKey(accountId), JSON.stringify(data))
+    } catch {
+      // Storage full or blocked (e.g. private mode). The app keeps working for this session.
+    }
   }
-  listeners.forEach((l) => l())
+  notify()
 }
 
 export function getData(): AppData {
@@ -75,16 +80,63 @@ export function update(mutate: (draft: AppData) => void): void {
 }
 
 export function useData(): AppData {
-  return useSyncExternalStore(
-    (cb) => { listeners.add(cb); return () => listeners.delete(cb) },
-    () => data,
-  )
+  return useSyncExternalStore(subscribe, () => data)
 }
 
-// Keep tabs in sync if the app is open twice.
+// ---------------------------------------------------------------------------
+// Profiles
+// ---------------------------------------------------------------------------
+
+export const currentAccountId = () => accountId
+export function useAccountId(): string | null {
+  return useSyncExternalStore(subscribe, () => accountId)
+}
+
+/** A storage key that belongs to the open profile (drafts, reminder bookkeeping…). */
+export const scopedKey = (name: string) => `bolder:${name}:${accountId ?? 'none'}`
+
+export function openAccount(id: string): void {
+  accountId = id
+  data = load(id)
+  setSession(id)
+  notify()
+}
+
+export function closeAccount(): void {
+  const wasDemo = accountId ? readIndex().accounts.find((a) => a.id === accountId)?.demo : false
+  if (accountId && wasDemo) removeAccount(accountId) // demo data is thrown away on exit
+  accountId = null
+  data = emptyData()
+  setSession(null)
+  notify()
+}
+
+export function deleteCurrentAccount(): void {
+  if (!accountId) return
+  const id = accountId
+  closeAccount()
+  removeAccount(id)
+}
+
+/** A fresh demo profile, separate from any real profile. Leaving it deletes it. */
+export function startDemo(): void {
+  for (const a of readIndex().accounts) if (a.demo) removeAccount(a.id)
+  const demo = createAccount('Ali', { demo: true })
+  openAccount(demo.id)
+  loadDemoData()
+}
+
+export function isDemo(): boolean {
+  return !!(accountId && readIndex().accounts.find((a) => a.id === accountId)?.demo)
+}
+
 if (typeof window !== 'undefined') {
+  migrateLegacy()
+  const id = autoOpenAccountId()
+  if (id) { accountId = id; data = load(id); setSession(id) }
+  // Keep tabs in sync if the app is open twice.
   window.addEventListener('storage', (e) => {
-    if (e.key === KEY) { data = load(); listeners.forEach((l) => l()) }
+    if (accountId && e.key === dataKey(accountId)) { data = load(accountId); notify() }
   })
 }
 
@@ -100,6 +152,7 @@ export function onCelebrate(l: CelebrationListener): () => void {
   celebrationListeners.add(l)
   return () => { celebrationListeners.delete(l) }
 }
+
 
 export function celebrate(c: Celebration): void {
   if (data.settings.reduceCelebrations) return
@@ -191,6 +244,57 @@ export function logExposure(entry: Omit<ExposureLog, 'id' | 'date' | 'xp'>, newS
     if (plan && plan.challengeRef === entry.ref) plan.done.challenge = true
   })
   refresh()
+}
+
+// ---------------------------------------------------------------------------
+// Guided programmes
+// ---------------------------------------------------------------------------
+
+/** Point today's challenge at the programme, unless today's challenge is already done. */
+function retargetToday(d: AppData, now = new Date()) {
+  const plan = d.plans[dayKey(now)]
+  const step = programStepFor(d, now)
+  if (plan && !plan.done.challenge) {
+    if (step) { plan.challengeRef = step.ref; plan.challengeLevel = step.level }
+    else {
+      const fallback = generatePlan({ ...planInputFor(d, now), programStep: undefined })
+      plan.challengeRef = fallback.challengeRef
+      plan.challengeLevel = fallback.challengeLevel
+    }
+  }
+}
+
+export function startProgram(id: string, suds: number): void {
+  update((d) => {
+    const now = new Date().toISOString()
+    if (d.program) d.pastPrograms = [...(d.pastPrograms ?? []), d.program]
+    d.program = { id, startedAt: now, stage: 0, stageStartedAt: now, checkins: [{ date: now, suds, stage: 0 }] }
+    retargetToday(d)
+  })
+  refresh()
+}
+
+/** Move on (or finish, on the last stage). Always the user's choice. */
+export function advanceProgram(suds: number, stageCount: number): void {
+  update((d) => {
+    if (!d.program) return
+    const now = new Date().toISOString()
+    const nextStage = d.program.stage + 1
+    d.program.checkins.push({ date: now, suds, stage: Math.min(nextStage, stageCount - 1) })
+    if (nextStage >= stageCount) d.program.finishedAt = now
+    else { d.program.stage = nextStage; d.program.stageStartedAt = now }
+    retargetToday(d)
+  })
+  refresh()
+}
+
+export function leaveProgram(): void {
+  update((d) => {
+    if (!d.program) return
+    d.pastPrograms = [...(d.pastPrograms ?? []), d.program]
+    delete d.program
+    retargetToday(d)
+  })
 }
 
 export function saveRecord(record: Omit<ThoughtRecord, 'id' | 'date'>): void {

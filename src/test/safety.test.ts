@@ -41,3 +41,16 @@ describe('on-device coach', () => {
     expect(GREETING.length).toBeGreaterThan(0)
   })
 })
+
+describe('honest, not agreeable', () => {
+  const cases: [string, string][] = [
+    ['did they like me? tell me they did', 'can’t know'],
+    ['I will wait until I feel confident before I speak in class', 'after doing'],
+    ['I think I will just skip it and make an excuse', 'avoidance trap'],
+    ['I need a drink first to relax at parties', 'safety behaviours'],
+    ['is power posing the quick fix?', 'doesn’t support quick fixes'],
+  ]
+  it.each(cases)('“%s” gets a gentle correction', (text, expected) => {
+    expect(localReply(text, ctx, 0)).toContain(expected)
+  })
+})

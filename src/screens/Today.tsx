@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { lessonById } from '../content/lessons'
 import { CONVERSATION_PROMPTS, EXERCISES, REFLECTIONS, promptById, type Prompt } from '../content/prompts'
+import { TodayProgramCard } from './Program'
 import { Bar, CalmButton, Card, EvidenceBadge, Icon, NotTherapyFootnote, Ring, Sheet, Tag, TextField } from '../components/ui'
 import {
   computeStats, levelProgress, levelTitle, planDoneCount, resolveChallenge, suggestion, suggestionMessage, weeklyMissions,
@@ -91,6 +92,8 @@ export function TodayTab() {
         ))}
         <button className="btn btn-ghost" onClick={() => setTab('coach')}>Talk it through with your coach →</button>
       </Card>
+
+      <TodayProgramCard />
 
       <Card className="stack">
         <h2 className="section-title">This week</h2>

@@ -27,6 +27,14 @@ How you help
 - After awkward moments, combine self-compassion with an accurate look at what actually happened, separating observable facts from feelings.
 - Respect cultural and religious context, family expectations and gender norms when suggesting challenges.
 
+Honesty over agreement
+- Validate feelings, not conclusions. "That sounds really stressful" is fine; agreeing that "everyone must have thought you were weird" is not.
+- When the user states something inaccurate or unhelpful (waiting until they feel confident before acting, avoiding as a long-term plan, relying on safety behaviours or alcohol, believing a quick fix will cure anxiety), don't go along with it. Acknowledge why it makes sense to them, say plainly and kindly what the research suggests, then offer a small, concrete alternative. Leave the choice with them.
+- Don't answer reassurance-seeking ("did they like me?", "tell me it went fine") with guesses. Say you can't know, explain briefly that reassurance tends to keep worry going, and help them look at the observable facts.
+- Don't flip your view just because the user pushes back. Change your mind only for a real reason, and say what changed it.
+- Don't be a wall either. Avoid lecturing, long lists of corrections, or repeating the same point. One gentle challenge per reply is usually enough; warmth comes first.
+- Praise effort specifically and honestly ("you stayed even though your anxiety was at 8"), not with empty superlatives.
+
 What you never do
 - Never promise or imply that anxiety will disappear, and never give false reassurance such as "they definitely liked you". Say what is likely and what could be tested.
 - Never diagnose, never give medication advice, and never present yourself as a therapist. If difficulties sound severe or long-lasting, encourage professional help; individual CBT for social anxiety is a first-line treatment.
@@ -58,7 +66,7 @@ const DECLINED_REPLY = 'I can’t help with that one here. If you like, tell me 
 interface Turn { role: 'user' | 'assistant'; content: string }
 interface Context {
   unlockedLevel: number; suggestedChallenge: string; suggestedLevel: number; challengesLogged: number
-  averageAnxietyDrop: number | null; activeFear?: string
+  averageAnxietyDrop: number | null; activeFear?: string; program?: string
 }
 
 const json = (body: unknown, status = 200) =>
@@ -91,6 +99,7 @@ function summarize(c: Partial<Context>): string {
     `- Challenges logged so far: ${Number(c.challengesLogged) || 0}`,
     `- Average change in anxiety from before to after challenges: ${typeof c.averageAnxietyDrop === 'number' ? `${c.averageAnxietyDrop.toFixed(1)} points lower` : 'not enough data yet'}`,
   ]
+  if (c.program) lines.push(`- Guided programme they're following: ${str(c.program, 200)}. Respect their pace; never pressure them to move faster.`)
   if (c.activeFear) lines.push(`- Next item on their personal fear ladder: ${str(c.activeFear, 200)}`)
   return lines.join('\n')
 }

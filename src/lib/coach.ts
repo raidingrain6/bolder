@@ -41,9 +41,45 @@ export interface CoachContext {
   challengesLogged: number
   averageAnxietyDrop: number | null
   activeFear?: string
+  program?: string
 }
 
+// Beliefs that sound sensible but keep social anxiety going. The coach doesn't agree with them,
+// and doesn't lecture either: it acknowledges the feeling, says what research suggests, and offers a next step.
+interface Myth { id: string; triggers: string[]; reply: string }
+
+export const MYTHS: Myth[] = [
+  {
+    id: 'reassurance',
+    triggers: ['did they like me', 'do you think they liked', 'tell me it went', 'tell me they', 'was i weird', 'did i look stupid', 'did i embarrass', 'do you think they hate', 'are they mad at me', 'promise me it'],
+    reply: 'I can’t know what they thought, and I don’t want to just say “they definitely liked you”. It might feel good for a minute, but looking for reassurance usually brings the worry straight back, and you’d keep needing more.\n\nWhat I can do is help you look at what actually happened. What did they say or do, and what happened next? Those are the facts we can work with.',
+  },
+  {
+    id: 'waitUntilReady',
+    triggers: ['until i feel ready', 'when i feel ready', 'when i feel confident', 'until i feel confident', 'until i’m confident', "until i'm confident", 'until the anxiety goes', 'once i’m less anxious', "once i'm less anxious", 'when i’m less anxious', "when i'm less anxious", 'wait until i'],
+    reply: 'That makes sense as a feeling: it would be nice to feel ready first. But research on confidence suggests it usually comes after doing something, not before. Waiting until the anxiety goes away often means waiting a long time, because avoiding things keeps the anxiety strong.\n\nYou don’t have to do the big version. What’s a step small enough that you could do it while still feeling a bit nervous?',
+  },
+  {
+    id: 'avoidance',
+    triggers: ["i'll just not go", 'i’ll just not go', 'just skip it', 'i’ll just avoid', "i'll just avoid", 'easier to not go', 'cancel', 'make an excuse', 'pretend i’m sick', "pretend i'm sick", 'stay home instead'],
+    reply: 'Cancelling would bring relief right now, and that relief is real. The catch is that avoiding something teaches your brain it was dangerous, so the next time feels harder. That’s the “avoidance trap” in the Learn tab.\n\nIt’s your call, and there’s no penalty either way. Is there a middle option? For example, going for 20 minutes instead of all evening, or bringing a friend.',
+  },
+  {
+    id: 'safetyBehaviour',
+    triggers: ['rehearse everything', 'script everything', 'plan every word', 'have a drink first', 'drink to relax', 'need a drink', 'stay on my phone', 'hide on my phone', 'stand at the back', 'keep my head down', 'just keep quiet so'],
+    reply: 'That’s a really common way to feel safer. Researchers call these “safety behaviours”. The problem is they can make you more self-focused, and they stop you finding out you’d have been okay without them. Drinking to cope is especially worth watching, because it can quietly become something you depend on.\n\nYou don’t have to drop everything at once. Which one could you try doing a little less of next time, just as an experiment?',
+  },
+  {
+    id: 'quickFix',
+    triggers: ['power pose', 'one trick', 'quick fix', 'hack to stop', 'instantly confident', 'fake it till'],
+    reply: 'I wish there were a single trick, but I want to be straight with you: the research doesn’t support quick fixes. Power posing, for example, doesn’t reliably change hormones or behaviour. It may help some people feel a little better in the moment.\n\nWhat does work for most people is slower: small, repeated steps where you test what you fear. Want me to suggest one for today?',
+  },
+]
+
+const findMyth = (t: string) => MYTHS.find((m) => m.triggers.some((w) => t.includes(w)))
+
 export type Intent =
+  | { kind: 'myth'; id: string }
   | { kind: 'guarantee' } | { kind: 'trap'; trap: Distortion } | { kind: 'postEvent' } | { kind: 'success' }
   | { kind: 'preEvent' } | { kind: 'lowMotivation' } | { kind: 'wantsChallenge' } | { kind: 'general' }
 
@@ -53,6 +89,8 @@ const PRIORITY: Distortion[] = ['mindReading', 'fortuneTelling', 'catastrophizin
 export function classify(text: string): Intent {
   const t = normalize(text)
   const has = (words: string[]) => words.some((w) => t.includes(w))
+  const myth = findMyth(t)
+  if (myth) return { kind: 'myth', id: myth.id }
   if (has(['go away', 'cure', 'be normal', 'get rid of', 'guarantee', 'ever stop', 'fixed forever', 'never feel anxious'])) return { kind: 'guarantee' }
   const found = detectDistortions(text)
   const trap = PRIORITY.find((d) => found.includes(d))
@@ -71,6 +109,8 @@ export function localReply(text: string, ctx: CoachContext, variant: number): st
   const intent = classify(text)
   const pickOne = (options: string[]) => options[Math.abs(variant) % options.length]
   switch (intent.kind) {
+    case 'myth':
+      return MYTHS.find((m) => m.id === intent.id)!.reply
     case 'guarantee':
       return 'I want to be honest with you rather than just reassuring: no one can promise anxiety will disappear completely. Some anxiety is a normal part of being human.\n\nWhat research does show is that practising, by testing your predictions and dropping safety behaviours, helps many people feel anxiety less intensely and stop letting it make their decisions.\n\nWhat’s one thing you’d do more of if anxiety had less say?'
     case 'trap': {
@@ -88,7 +128,7 @@ export function localReply(text: string, ctx: CoachContext, variant: number): st
       return `That’s worth noticing. You did something your anxiety didn’t want you to do.${extra}\n\nWhat did you learn? Was there a gap between what you predicted and what actually happened? Logging it in Practice helps the learning stick.`
     }
     case 'preEvent':
-      return 'Feeling nervous beforehand is normal, and it doesn’t mean it will go badly. Let’s turn it into an experiment:\n\n1. What exactly are you afraid will happen?\n2. How likely does it feel, 0–100%?\n3. Which safety behaviour could you try dropping, like rehearsing or avoiding eye contact?\n\nAfterwards, compare what happened with your prediction. You don’t need to feel calm for it to count.'
+      return 'Feeling nervous beforehand is normal. It tells you this matters to you, not how it will go. Let’s turn it into an experiment:\n\n1. What exactly are you afraid will happen?\n2. How likely does it feel, 0–100%?\n3. Which safety behaviour could you try dropping, like rehearsing or avoiding eye contact?\n\nAfterwards, compare what happened with your prediction. You don’t need to feel calm for it to count.'
     case 'lowMotivation':
       return `Low-energy days happen, and that’s okay. There’s no penalty for resting.\n\nIf you’d like to do something, make it tiny: a smaller version of today’s challenge, or two minutes in Calm Mode. Small steps still count.\n\nToday’s suggestion: ${ctx.suggestedChallenge}. What would the smallest version of that look like?`
     case 'wantsChallenge': {

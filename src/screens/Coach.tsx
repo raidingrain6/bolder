@@ -7,6 +7,13 @@ import { push } from '../lib/nav'
 import { crisisMessage, helpFor, isCrisis } from '../lib/safety'
 import { addCoachMessage, clearCoach, getData, useData } from '../lib/store'
 import { dayKey } from '../lib/util'
+import { programById } from '../content/programs'
+import type { AppData } from '../lib/types'
+
+function programSummary(d: AppData): string | undefined {
+  const p = d.program && !d.program.finishedAt ? programById(d.program.id) : undefined
+  return p ? `${p.title}, stage ${d.program!.stage + 1} of ${p.stages.length} (${p.stages[d.program!.stage].title})` : undefined
+}
 
 const QUICK = ['I’m nervous about something coming up', 'Something felt awkward today', 'Suggest a challenge', 'I don’t feel motivated']
 
@@ -23,6 +30,7 @@ function buildContext(): CoachContext {
     challengesLogged: stats.challenges,
     averageAnxietyDrop: drops.length ? drops.reduce((a, b) => a + b, 0) / drops.length : null,
     activeFear: activeFear(d.fears)?.title,
+    program: programSummary(d),
   }
 }
 

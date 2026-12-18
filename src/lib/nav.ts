@@ -20,6 +20,8 @@ export type Screen =
   | { name: 'safety'; crisis?: boolean }
   | { name: 'science' }
   | { name: 'achievements' }
+  | { name: 'programs' }
+  | { name: 'programIntro'; id: string }
 
 interface NavState { tab: Tab; stack: Screen[] }
 

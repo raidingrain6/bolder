@@ -7,7 +7,7 @@
 //     today's plan isn't finished. Never guilt-tripping, and never more than one a day.
 
 import { planDoneCount } from './engines'
-import { getData } from './store'
+import { getData, scopedKey } from './store'
 import { dayKey } from './util'
 
 const MESSAGES = [
@@ -37,12 +37,12 @@ export function scheduleReminderCheck(): void {
 async function maybeNotify(): Promise<void> {
   const d = getData()
   const key = dayKey()
-  const lastKey = localStorage.getItem('bolder:lastReminder')
+  const lastKey = localStorage.getItem(scopedKey('lastReminder'))
   if (lastKey === key) return
   const plan = d.plans[key]
   if (plan && planDoneCount(plan) >= 2) return
   if (!('Notification' in window) || Notification.permission !== 'granted') return
-  localStorage.setItem('bolder:lastReminder', key)
+  localStorage.setItem(scopedKey('lastReminder'), key)
   const body = MESSAGES[new Date().getDate() % MESSAGES.length]
   const reg = await navigator.serviceWorker?.getRegistration()
   if (reg) await reg.showNotification('Bolder', { body, icon: '/icons/icon-192.png', tag: 'daily' })

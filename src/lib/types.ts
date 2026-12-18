@@ -198,6 +198,17 @@ export interface Settings {
   ownApiKey: string // advanced, optional; stored only on this device
 }
 
+/** The guided programme someone is following (one at a time). */
+export interface ProgramState {
+  id: string
+  startedAt: string
+  stage: number
+  stageStartedAt: string
+  /** Fear rating (0–100) of the programme's target situation, at the start and at each stage change. */
+  checkins: { date: string; suds: number; stage: number }[]
+  finishedAt?: string
+}
+
 export interface AppData {
   version: 1
   onboarded: boolean
@@ -211,4 +222,6 @@ export interface AppData {
   calm: CalmSession[]
   achievements: Record<string, string>
   settings: Settings
+  program?: ProgramState
+  pastPrograms?: ProgramState[]
 }

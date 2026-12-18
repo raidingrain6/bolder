@@ -277,8 +277,10 @@ details.why .sources { margin-top: 10px; padding-left: 18px; font-size: 13px; co
   color: var(--text); color-scheme: dark;
 }
 .breath-stage { display: grid; place-items: center; height: 280px; }
+.breath-stage > * { grid-area: 1 / 1; }
 .breath-circle { width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.35), rgba(127,214,204,.25) 60%, rgba(127,214,204,.1)); border: 1px solid rgba(255,255,255,.25); display: grid; place-items: center; box-shadow: 0 0 60px rgba(127,214,204,.25); transition-property: transform; transition-timing-function: ease-in-out; }
-.breath-label { font-family: var(--font-round); font-size: 22px; font-weight: 700; text-align: center; }
+/* The label sits on top of the circle, unscaled, narrow enough to fit the smallest circle. */
+.breath-label { position: relative; max-width: 112px; font-family: var(--font-round); font-size: 17px; line-height: 1.25; font-weight: 700; text-align: center; text-wrap: balance; text-shadow: 0 1px 8px rgba(0,0,0,.35); pointer-events: none; }
 
 /* Charts */
 .chart-card { padding: 16px 8px 8px; }
@@ -307,3 +309,10 @@ details.why .sources { margin-top: 10px; padding-left: 18px; font-size: 13px; co
 @media (min-width: 700px) {
   .app { box-shadow: 0 0 0 1px var(--hairline); min-height: 100vh; }
 }
+
+/* Profiles & sign-in */
+.avatar { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 18px; color: #fff; background: linear-gradient(135deg, var(--accent), var(--calm)); }
+.avatar.large { width: 72px; height: 72px; font-size: 30px; }
+.pin-input { font-size: 24px; letter-spacing: 0.5em; text-align: center; }
+.demo-banner { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: calc(env(safe-area-inset-top) + 8px) var(--space-4) 8px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 600; }
+.demo-banner button { border: 0; border-radius: 999px; padding: 6px 14px; min-height: 32px; background: rgba(255,255,255,.22); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }

@@ -6,13 +6,29 @@ import { MODEL_OPTIONS } from '../lib/coach'
 import { push, resetNav } from '../lib/nav'
 import { downloadCalendarReminder, requestNotificationPermission, scheduleReminderCheck } from '../lib/reminders'
 import { COUNTRIES, detectCountry, helpFor, type HelpLine } from '../lib/safety'
-import { exportData, loadDemoData, resetAll, updateProfile, updateSettings, useData } from '../lib/store'
+import { getAccount, pinSupported, renameAccount, setPin } from '../lib/accounts'
+import { closeAccount, deleteCurrentAccount, exportData, isDemo, updateProfile, updateSettings, useAccountId, useData } from '../lib/store'
 import { EVIDENCE, GOALS, type CoachModel, type EvidenceLevel, type Goal, type ThemeMode } from '../lib/types'
 
 export function SettingsScreen() {
   const { profile, settings } = useData()
   const [notifState, setNotifState] = useState<string>(() => ('Notification' in window ? Notification.permission : 'unsupported'))
   const [showKey, setShowKey] = useState(false)
+  const accountId = useAccountId()
+  const account = accountId ? getAccount(accountId) : undefined
+  const [pinEdit, setPinEdit] = useState<null | { pin: string; confirm: string }>(null)
+  const [pinMsg, setPinMsg] = useState('')
+  const [, forceRender] = useState(0)
+  const demo = isDemo()
+  const signOut = () => { resetNav(); closeAccount() }
+
+  async function savePin() {
+    if (!accountId || !pinEdit || !/^\d{4,6}$/.test(pinEdit.pin) || pinEdit.pin !== pinEdit.confirm) return
+    await setPin(accountId, pinEdit.pin)
+    setPinEdit(null)
+    setPinMsg('PIN saved. You’ll need it next time you open Bolder.')
+    forceRender((n) => n + 1)
+  }
   const accent = ACCENTS.find((a) => a.id === settings.accent) ?? ACCENTS[0]
   const needsKey = settings.coachModel !== 'claude-haiku-5-5' && !settings.ownApiKey.trim()
 
@@ -28,9 +44,46 @@ export function SettingsScreen() {
   return (
     <Page title="Settings">
       <section className="stack-s">
-        <h2 className="section-title">You</h2>
+        <h2 className="section-title">Profile</h2>
         <Card className="stack">
-          <TextField single label="Name" value={profile.name} onChange={(name) => updateProfile({ name })} placeholder="Optional" />
+          {demo ? (
+            <p className="small">You’re exploring the <b>demo profile</b>. Nothing here is saved once you leave.</p>
+          ) : (
+            <>
+              <TextField single label="Name" value={profile.name} onChange={(name) => { updateProfile({ name }); if (accountId) renameAccount(accountId, name) }} placeholder="Your name" />
+              {pinSupported() && (
+                <div className="stack-s">
+                  <span className="label">PIN lock</span>
+                  <p className="small muted">{account?.pin ? 'On. Bolder asks for your PIN each time you open it.' : 'Off. Anyone with this phone can open your profile.'}</p>
+                  {pinEdit ? (
+                    <div className="stack-s">
+                      <input className="input pin-input" type="password" inputMode="numeric" maxLength={6} aria-label="New PIN, 4 to 6 digits" placeholder="New PIN"
+                        value={pinEdit.pin} onChange={(e) => setPinEdit({ ...pinEdit, pin: e.target.value.replace(/\D/g, '') })} />
+                      <input className="input pin-input" type="password" inputMode="numeric" maxLength={6} aria-label="Repeat new PIN" placeholder="Repeat PIN"
+                        value={pinEdit.confirm} onChange={(e) => setPinEdit({ ...pinEdit, confirm: e.target.value.replace(/\D/g, '') })} />
+                      <div className="row">
+                        <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setPinEdit(null)}>Cancel</button>
+                        <button className="btn btn-primary" style={{ flex: 1 }} disabled={!/^\d{4,6}$/.test(pinEdit.pin) || pinEdit.pin !== pinEdit.confirm} onClick={savePin}>Save PIN</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="row">
+                      <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => { setPinMsg(''); setPinEdit({ pin: '', confirm: '' }) }}>{account?.pin ? 'Change PIN' : 'Set a PIN'}</button>
+                      {account?.pin && <button className="btn btn-ghost" onClick={async () => { if (accountId) { await setPin(accountId, null); setPinMsg('PIN removed.'); forceRender((n) => n + 1) } }}>Remove</button>}
+                    </div>
+                  )}
+                  {pinMsg && <p className="small" role="status" style={{ color: 'var(--success)' }}>{pinMsg}</p>}
+                </div>
+              )}
+            </>
+          )}
+          <button className="btn btn-secondary" onClick={signOut} data-testid="sign-out">{demo ? 'Exit demo' : 'Switch profile / sign out'}</button>
+        </Card>
+      </section>
+
+      <section className="stack-s">
+        <h2 className="section-title">Your goals</h2>
+        <Card className="stack">
           <div className="field">
             <span className="label">Goals</span>
             <div className="wrap">
@@ -146,10 +199,9 @@ export function SettingsScreen() {
       <section className="stack-s">
         <h2 className="section-title">Your data</h2>
         <Card className="stack-s">
-          <p className="small muted">Everything is stored only on this device. No account, no ads, no tracking.</p>
+          <p className="small muted">Everything is stored only on this phone. No ads, no tracking.</p>
           <button className="btn btn-secondary" onClick={exportFile}>Export my data (JSON)</button>
-          <button className="btn btn-secondary" onClick={() => { if (confirm('Replace your data with demo data? Your current data will be lost.')) loadDemoData() }}>Load demo data</button>
-          <button className="btn btn-danger" onClick={() => { if (confirm('Delete all your Bolder data from this device? This can’t be undone.')) { resetAll(); resetNav() } }}>Delete all data</button>
+          {!demo && <button className="btn btn-danger" onClick={() => { if (confirm(`Delete ${profile.name || 'this'} profile and all its data from this phone? This can’t be undone.`)) { resetNav(); deleteCurrentAccount() } }}>Delete this profile</button>}
         </Card>
       </section>
 

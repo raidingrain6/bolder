@@ -2,9 +2,11 @@ import { useEffect } from 'react'
 import { ACCENTS } from './content/achievements'
 import { CelebrationHost, Icon } from './components/ui'
 import { haptic } from './lib/haptics'
-import { setTab, useNav, type Screen, type Tab } from './lib/nav'
+import { resetNav, setTab, useNav, type Screen, type Tab } from './lib/nav'
 import { scheduleReminderCheck } from './lib/reminders'
-import { ensureTodayPlan, refresh, useData } from './lib/store'
+import { closeAccount, ensureTodayPlan, isDemo, refresh, useAccountId, useData } from './lib/store'
+import { AuthScreen } from './screens/Auth'
+import { ProgramIntroScreen, ProgramsScreen } from './screens/Program'
 import { CalmModeScreen, CalmToolScreen } from './screens/Calm'
 import { CoachTab } from './screens/Coach'
 import { JournalRecordScreen, ThoughtRecordEditor } from './screens/Journal'
@@ -56,6 +58,8 @@ function renderScreen(s: Screen) {
     case 'safety': return <SafetyScreen crisis={s.crisis} />
     case 'science': return <ScienceScreen />
     case 'achievements': return <AchievementsScreen />
+    case 'programs': return <ProgramsScreen />
+    case 'programIntro': return <ProgramIntroScreen id={s.id} />
   }
 }
 
@@ -63,24 +67,35 @@ export default function App() {
   useTheme()
   const data = useData()
   const { tab, stack } = useNav()
+  const accountId = useAccountId()
+
+  // Each profile starts on its own Today screen.
+  useEffect(() => { resetNav() }, [accountId])
 
   useEffect(() => {
-    if (!data.onboarded) return
+    if (!accountId || !data.onboarded) return
     ensureTodayPlan()
     refresh(true)
     scheduleReminderCheck()
     const onVisible = () => { if (document.visibilityState === 'visible') ensureTodayPlan() }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [data.onboarded])
+  }, [data.onboarded, accountId])
 
   const top = stack[stack.length - 1]
+  if (!accountId) return <div className="app"><AuthScreen /></div>
   if (!data.onboarded) {
     return <div className="app">{top ? renderScreen(top) : <Onboarding />}<CelebrationHost /></div>
   }
 
   return (
     <div className="app">
+      {isDemo() && !top && (
+        <div className="demo-banner" role="status">
+          <span>Demo profile: explore freely.</span>
+          <button onClick={() => { resetNav(); closeAccount() }} data-testid="exit-demo">Exit demo</button>
+        </div>
+      )}
       <main aria-hidden={top ? true : undefined}>
         {tab === 'today' && <TodayTab />}
         {tab === 'practice' && <PracticeTab />}

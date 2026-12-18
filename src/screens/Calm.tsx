@@ -100,11 +100,10 @@ function Breathing({ tool }: { tool: CalmTool }) {
   return (
     <div className="stack" style={{ alignItems: 'center' }}>
       <div className="breath-stage">
-        <div className="breath-circle" style={{ transform: `scale(${scale})`, transitionDuration: running && !reduced ? `${phase?.seconds ?? 1}s` : '0.6s', opacity: reduced && running ? (phase.scale > 0.7 ? 1 : 0.6) : 1 }}>
-          <span className="breath-label" aria-live="polite" style={{ transform: `scale(${1 / scale})` }}>
-            {finished ? 'Nicely done' : running ? phase.label : 'Ready'}
-          </span>
-        </div>
+        <div className="breath-circle" aria-hidden style={{ transform: `scale(${scale})`, transitionDuration: running && !reduced ? `${phase?.seconds ?? 1}s` : '0.6s', opacity: reduced && running ? (phase.scale > 0.7 ? 1 : 0.6) : 1 }} />
+        <span className="breath-label" aria-live="polite">
+          {finished ? 'Nicely done' : running ? phase.label : 'Ready'}
+        </span>
       </div>
       <p className="small muted">{finished ? `${rounds} rounds complete` : running ? `Round ${Math.floor(i / phases.length) + 1} of ${rounds}` : `${rounds} rounds · about ${Math.round((phases.reduce((s, p) => s + p.seconds, 0) * rounds) / 60)} min`}</p>
       {!finished && (

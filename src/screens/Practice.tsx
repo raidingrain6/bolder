@@ -10,15 +10,16 @@ import {
 } from '../lib/engines'
 import { haptic } from '../lib/haptics'
 import { pop, push, replace } from '../lib/nav'
-import { deleteFear, logExposure, saveFear, useData } from '../lib/store'
+import { deleteFear, logExposure, saveFear, scopedKey, useData } from '../lib/store'
 import { DOMAINS, OUTCOMES, SAFETY_BEHAVIORS, type Domain, type Outcome, type SafetyBehavior } from '../lib/types'
 import { formatDate } from '../lib/util'
 import { JournalList } from './Journal'
+import { ProgramView } from './Program'
 
-type Segment = 'ladder' | 'fears' | 'journal'
+type Segment = 'programme' | 'ladder' | 'fears' | 'journal'
 
 export function PracticeTab() {
-  const [segment, setSegment] = useState<Segment>('ladder')
+  const [segment, setSegment] = useState<Segment>('programme')
   return (
     <div className="screen">
       <header className="screen-header">
@@ -26,7 +27,8 @@ export function PracticeTab() {
         <CalmButton />
       </header>
       <Segmented label="Practice sections" value={segment} onChange={setSegment}
-        options={[{ value: 'ladder', label: 'Ladder' }, { value: 'fears', label: 'My fears' }, { value: 'journal', label: 'Journal' }]} />
+        options={[{ value: 'programme', label: 'Programme' }, { value: 'ladder', label: 'Ladder' }, { value: 'fears', label: 'Fears' }, { value: 'journal', label: 'Journal' }]} />
+      {segment === 'programme' && <ProgramView />}
       {segment === 'ladder' && <LadderView />}
       {segment === 'fears' && <FearList />}
       {segment === 'journal' && <JournalList />}
@@ -111,6 +113,7 @@ export function ChallengeScreen({ refId }: { refId: string }) {
         <Tag>Level {c.level}</Tag>
         <Tag color="var(--calm)">{DOMAINS[c.domain].icon} {DOMAINS[c.domain].title}</Tag>
         {c.personal && <Tag color="var(--warm)">From your fear ladder</Tag>}
+        {c.program && <Tag color="var(--warm)">Programme · stage {c.program.stage} of {c.program.stages}</Tag>}
         {c.mishap && <Tag color="var(--intense)">Mishap test</Tag>}
       </div>
       <h1 style={{ fontSize: 28 }}>{c.title}</h1>
@@ -194,7 +197,7 @@ export function ExposureLogScreen({ refId }: { refId: string }) {
   const data = useData()
   const c = resolveChallenge(refId, data.fears)
   const fear = c?.personal ? data.fears.find((f) => fearRef(f.id) === refId) : undefined
-  const draftKey = `bolder:draft:${refId}`
+  const draftKey = scopedKey(`draft:${refId}`)
   const [d, setD] = useState<Draft>(() => {
     const saved = localStorage.getItem(draftKey)
     if (saved) try { return JSON.parse(saved) as Draft } catch { /* ignore */ }

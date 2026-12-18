@@ -6,13 +6,15 @@ import { LESSONS, LESSON_ORDER } from '../content/lessons'
 import { CONVERSATION_PROMPTS, EXERCISES, REFLECTIONS } from '../content/prompts'
 import type { AppData, DailyPlan, Domain, ExposureLog, Fear, PlanItem, SafetyBehavior } from './types'
 import { GOALS, PLAN_ITEMS } from './types'
+import { findProgramStep } from '../content/programs'
+import { programRef, stageLevel, stageStatus } from './program'
 import { average, dayKey, daysBetween, pick, seeded, startOfDay, startOfMonth, startOfWeek } from './util'
 
 // ---------------------------------------------------------------------------
 // Challenge references: "ladder:L3-1" or "fear:<id>"
 // ---------------------------------------------------------------------------
 
-export type ChallengeRef = { kind: 'ladder'; id: string } | { kind: 'fear'; id: string }
+export type ChallengeRef = { kind: 'ladder'; id: string } | { kind: 'fear'; id: string } | { kind: 'program'; id: string }
 
 export function parseRef(ref: string): ChallengeRef | null {
   const i = ref.indexOf(':')
@@ -22,6 +24,7 @@ export function parseRef(ref: string): ChallengeRef | null {
   if (!id) return null
   if (kind === 'ladder') return { kind, id }
   if (kind === 'fear') return { kind, id }
+  if (kind === 'program') return { kind, id }
   return null
 }
 
@@ -39,6 +42,8 @@ export interface ResolvedChallenge {
   smaller?: string
   personal: boolean
   mishap: boolean
+  /** Set for programme steps: which programme and stage it belongs to. */
+  program?: { title: string; stage: number; stages: number }
 }
 
 export function resolveLadder(c: LadderChallenge): ResolvedChallenge {
@@ -69,6 +74,17 @@ export function resolveChallenge(ref: string, fears: Fear[]): ResolvedChallenge 
   if (parsed.kind === 'ladder') {
     const c = challengeById(parsed.id)
     return c ? resolveLadder(c) : null
+  }
+  if (parsed.kind === 'program') {
+    const found = findProgramStep(parsed.id)
+    if (!found) return null
+    const { program, stageIndex, step } = found
+    return {
+      ref, title: step.title, detail: step.detail, tip: step.tip, level: stageLevel(stageIndex), domain: program.domain,
+      drop: step.drop, smaller: 'Make it easier: a quieter time, a familiar place, a shorter version, or a friend nearby.',
+      personal: false, mishap: step.title.toLowerCase().includes('on purpose'),
+      program: { title: program.title, stage: stageIndex + 1, stages: program.stages.length },
+    }
   }
   const f = fears.find((x) => x.id === parsed.id)
   return f ? resolveFear(f) : null
@@ -108,7 +124,7 @@ export const COMPLETIONS_TO_UNLOCK = 2
 export function unlockedLevel(logs: ExposureLog[]): number {
   let level = 1
   while (level < MAX_LEVEL) {
-    const distinct = new Set(logs.filter((l) => l.completed && l.level >= level).map((l) => l.ref))
+    const distinct = new Set(logs.filter((l) => l.completed && l.level >= level && !l.ref.startsWith('program:')).map((l) => l.ref))
     if (distinct.size < COMPLETIONS_TO_UNLOCK) break
     level++
   }
@@ -131,7 +147,7 @@ export type Suggestion =
 export function suggestion(unlocked: number, logs: ExposureLog[]): Suggestion {
   if (logs.length === 0) return { kind: 'start', level: 1 }
   const recent = logs
-    .filter((l) => l.level === unlocked)
+    .filter((l) => l.level === unlocked && !l.ref.startsWith('program:'))
     .sort((a, b) => b.date.localeCompare(a.date))
     .slice(0, 3)
   const veryHard = recent.filter((l) => l.peakAnxiety >= 8 || !l.completed).length
@@ -344,6 +360,8 @@ export interface PlanInput {
   lessonsRead: Set<string>
   recentRefs: string[]
   focusDomains: Set<Domain>
+  /** Today's programme step, when a programme is active: it becomes the day's challenge. */
+  programStep?: { ref: string; level: number; lessonId: string }
 }
 
 export function dayOrdinal(date: Date): number {
@@ -356,11 +374,15 @@ export function generatePlan(input: PlanInput): Omit<DailyPlan, 'done' | 'reflec
   const rand = seeded(`plan-${key}`)
 
   const unread = LESSON_ORDER.filter((id) => !input.lessonsRead.has(id))
-  const lessonId = unread[0] ?? pick(LESSONS, rand).id
+  const stageLesson = input.programStep && !input.lessonsRead.has(input.programStep.lessonId) ? input.programStep.lessonId : undefined
+  const lessonId = stageLesson ?? unread[0] ?? pick(LESSONS, rand).id
 
   let challengeRef: string
   let challengeLevel: number
-  if (input.activeFear && dayOrdinal(input.date) % 2 === 0) {
+  if (input.programStep) {
+    challengeRef = input.programStep.ref
+    challengeLevel = input.programStep.level
+  } else if (input.activeFear && dayOrdinal(input.date) % 2 === 0) {
     challengeRef = fearRef(input.activeFear.id)
     challengeLevel = input.activeFear.level
   } else {
@@ -416,5 +438,15 @@ export function planInputFor(d: AppData, now: Date): PlanInput {
     lessonsRead: new Set(Object.keys(d.lessonsRead)),
     recentRefs,
     focusDomains: focusDomains(d.profile.goals),
+    programStep: programStepFor(d, now),
   }
+}
+
+export function programStepFor(d: AppData, now: Date): PlanInput['programStep'] {
+  if (!d.program || d.program.finishedAt) return undefined
+  const s = stageStatus(d.program, d.logs, now)
+  if (!s) return undefined
+  const step = s.warmUp ?? s.nextStep
+  const stageIndex = s.warmUp ? s.stageIndex - 1 : s.stageIndex
+  return { ref: programRef(s.program.id, step.id), level: stageLevel(stageIndex), lessonId: s.program.stages[s.stageIndex].lessonId }
 }
