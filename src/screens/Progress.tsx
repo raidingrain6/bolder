@@ -3,7 +3,10 @@ import {
   Tooltip, XAxis, YAxis, Cell,
 } from 'recharts'
 import { ACCENTS, ACHIEVEMENTS } from '../content/achievements'
-import { Card, CalmButton, Icon, Page, Ring, Stat, Tag } from '../components/ui'
+import { Card, Icon, Page, Ring, Stat, Tag } from '../components/ui'
+import { TreeScene } from '../components/Tree'
+import { SUDS_PER_ORB, TREE_STAGES, treeState } from '../lib/tree'
+import { currentAccountId } from '../lib/store'
 import {
   MILESTONE_TIERS, computeStats, levelProgress, levelThreshold, levelTitle, monthlyChallenges,
 } from '../lib/engines'
@@ -15,7 +18,7 @@ import { addDays, formatDate, startOfWeek } from '../lib/util'
 const axis = { stroke: 'var(--text-3)', fontSize: 11, tickLine: false, axisLine: false } as const
 const tooltipStyle = { background: 'var(--surface-solid)', border: '1px solid var(--hairline)', borderRadius: 12, fontSize: 13, color: 'var(--text)' }
 
-export function ProgressTab() {
+export function ProgressScreen() {
   const data = useData()
   const stats = computeStats(data)
   const logs = [...data.logs].sort((a, b) => a.date.localeCompare(b.date))
@@ -38,12 +41,8 @@ export function ProgressTab() {
   const month = monthlyChallenges(data)
 
   return (
-    <div className="screen">
-      <header className="screen-header">
-        <h1>Progress</h1>
-        <button className="icon-btn" aria-label="Settings" onClick={() => push({ name: 'settings' })}><Icon name="gear" /></button>
-        <CalmButton />
-      </header>
+    <Page title="Your progress" large trailing={<button className="icon-btn" aria-label="Settings" onClick={() => push({ name: 'settings' })}><Icon name="gear" /></button>}>
+      <TreeCard />
 
       <Card className="row">
         <Ring progress={levelProgress(stats.xp)} size={76} stroke={8}><span className="big-number">{stats.level}</span></Ring>
@@ -161,6 +160,49 @@ export function ProgressTab() {
         <span className="grow"><span className="bold" style={{ display: 'block' }}>Achievements & colours</span><span className="small muted">{Object.keys(data.achievements).length} of {ACHIEVEMENTS.length} earned</span></span>
         <Icon name="chevron" size={18} />
       </button>
+    </Page>
+  )
+}
+
+function TreeCard() {
+  const data = useData()
+  const tree = treeState(data, currentAccountId() ?? 'bolder')
+  const stage = TREE_STAGES[tree.stage]
+  return (
+    <div className="tree-card" role="figure" aria-label={`Your tree: ${stage.name}. ${tree.leaves} leaves, ${tree.glowingLeaves} glowing, ${tree.orbs} spirit orbs.`}>
+      <TreeScene tree={tree} height={320} />
+      <div className="tree-info stack-s">
+        <div className="row-between">
+          <div>
+            <p className="kicker">Stage {tree.stage + 1} of {TREE_STAGES.length}</p>
+            <h2 style={{ fontSize: 22 }}>{stage.name}</h2>
+          </div>
+          <span className="small muted" style={{ textAlign: 'right' }}>{stage.blurb}</span>
+        </div>
+        <div className="tree-stats">
+          <span><b>{tree.leaves}</b> leaves</span>
+          <span><b>{tree.glowingLeaves}</b> glowing</span>
+          <span><b>{tree.orbs}</b> spirit orbs</span>
+        </div>
+        {tree.next ? (
+          <div className="stack-s">
+            <p className="small bold">To grow into a {tree.next.stage.name.toLowerCase()}:</p>
+            {tree.next.needs.map((n) => (
+              <p key={n.label} className="small" style={{ opacity: n.done ? 0.6 : 1 }}>{n.done ? '✓' : '○'} {n.label}</p>
+            ))}
+          </div>
+        ) : <p className="small">Fully grown. Every leaf from here is extra.</p>}
+        <details className="why">
+          <summary><span>How your tree grows</span></summary>
+          <div className="stack-s small" style={{ marginTop: 8 }}>
+            <p>🍃 <b>A leaf</b> for every day you practise anything: a challenge, a lesson, the journal or Calm.</p>
+            <p>✨ <b>Leaves glow</b> on days your anxiety came down during a challenge, or the thing you feared didn’t happen.</p>
+            <p>🔮 <b>Spirit orbs</b> appear as your fear ratings fall: one for every {SUDS_PER_ORB} points, and one for each fear you master.</p>
+            <p>🌳 <b>New stages</b> need steady practice and gradually braver steps, so the tree can’t be rushed.</p>
+            <p>💤 <b>It never wilts.</b> Skipping days costs nothing. The tree just waits.</p>
+          </div>
+        </details>
+      </div>
     </div>
   )
 }

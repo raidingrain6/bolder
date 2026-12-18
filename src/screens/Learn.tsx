@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { TOPICS, topicById } from '../content/conversation'
 import { CATEGORY_TITLES, LESSONS, lessonById, type LessonCategory } from '../content/lessons'
-import { CalmButton, Card, EvidenceBadge, Icon, Page, Segmented, Tag, WhyThisWorks } from '../components/ui'
+import { Card, EvidenceBadge, Icon, Page, Segmented, Tag, WhyThisWorks } from '../components/ui'
 import { push } from '../lib/nav'
 import { markLessonRead, useData } from '../lib/store'
 
@@ -13,10 +13,10 @@ export function LearnTab() {
     <div className="screen">
       <header className="screen-header">
         <h1>Learn</h1>
-        <CalmButton />
       </header>
+      <p className="muted tab-intro">Short reads: how anxiety works, and skills for conversations.</p>
       <Segmented label="Learn sections" value={segment} onChange={setSegment}
-        options={[{ value: 'library', label: 'Library' }, { value: 'conversation', label: 'Conversation trainer' }]} />
+        options={[{ value: 'library', label: 'Library' }, { value: 'conversation', label: 'Conversation skills' }]} />
       {segment === 'library' ? (
         <div className="stack">
           <p className="small muted">{read} of {LESSONS.length} lessons read. Every lesson shows how strong the evidence is, with sources.</p>

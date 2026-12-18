@@ -7,22 +7,22 @@ import { scheduleReminderCheck } from './lib/reminders'
 import { closeAccount, ensureTodayPlan, isDemo, refresh, useAccountId, useData } from './lib/store'
 import { AuthScreen } from './screens/Auth'
 import { ProgramIntroScreen, ProgramsScreen } from './screens/Program'
-import { CalmModeScreen, CalmToolScreen } from './screens/Calm'
+import { CalmModeScreen, CalmTab, CalmToolScreen } from './screens/Calm'
 import { CoachTab } from './screens/Coach'
 import { JournalRecordScreen, ThoughtRecordEditor } from './screens/Journal'
 import { LearnTab, LessonScreen, TopicScreen } from './screens/Learn'
 import { Onboarding } from './screens/Onboarding'
 import { ChallengeScreen, ExposureLogScreen, FearDetailScreen, FearEditor, PracticeTab } from './screens/Practice'
-import { AchievementsScreen, ProgressTab } from './screens/Progress'
+import { AchievementsScreen, ProgressScreen } from './screens/Progress'
 import { SafetyScreen, ScienceScreen, SettingsScreen } from './screens/Settings'
 import { TodayTab } from './screens/Today'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'today', label: 'Today', icon: 'home' },
   { id: 'practice', label: 'Practice', icon: 'ladder' },
+  { id: 'calm', label: 'Calm', icon: 'leaf' },
   { id: 'coach', label: 'Coach', icon: 'chat' },
   { id: 'learn', label: 'Learn', icon: 'book' },
-  { id: 'progress', label: 'Progress', icon: 'chart' },
 ]
 
 function useTheme() {
@@ -58,6 +58,7 @@ function renderScreen(s: Screen) {
     case 'safety': return <SafetyScreen crisis={s.crisis} />
     case 'science': return <ScienceScreen />
     case 'achievements': return <AchievementsScreen />
+    case 'progress': return <ProgressScreen />
     case 'programs': return <ProgramsScreen />
     case 'programIntro': return <ProgramIntroScreen id={s.id} />
   }
@@ -99,14 +100,14 @@ export default function App() {
       <main aria-hidden={top ? true : undefined}>
         {tab === 'today' && <TodayTab />}
         {tab === 'practice' && <PracticeTab />}
+        {tab === 'calm' && <CalmTab />}
         {tab === 'coach' && <CoachTab />}
         {tab === 'learn' && <LearnTab />}
-        {tab === 'progress' && <ProgressTab />}
       </main>
       {!top && (
         <nav className="tabbar" aria-label="Main">
           {TABS.map((t) => (
-            <button key={t.id} className="tab" aria-current={tab === t.id ? 'page' : undefined}
+            <button key={t.id} className={`tab${t.id === 'calm' ? ' tab-calm' : ''}`} aria-current={tab === t.id ? 'page' : undefined}
               onClick={() => { haptic('select'); setTab(t.id) }}>
               <Icon name={t.icon} />
               {t.label}

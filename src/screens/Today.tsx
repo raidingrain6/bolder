@@ -2,9 +2,12 @@ import { useState } from 'react'
 import { lessonById } from '../content/lessons'
 import { CONVERSATION_PROMPTS, EXERCISES, REFLECTIONS, promptById, type Prompt } from '../content/prompts'
 import { TodayProgramCard } from './Program'
-import { Bar, CalmButton, Card, EvidenceBadge, Icon, NotTherapyFootnote, Ring, Sheet, Tag, TextField } from '../components/ui'
+import { TreeScene } from '../components/Tree'
+import { TREE_STAGES, treeState } from '../lib/tree'
+import { currentAccountId } from '../lib/store'
+import { Bar, Card, EvidenceBadge, Icon, NotTherapyFootnote, Sheet, Tag, TextField } from '../components/ui'
 import {
-  computeStats, levelProgress, levelTitle, planDoneCount, resolveChallenge, suggestion, suggestionMessage, weeklyMissions,
+  computeStats, planDoneCount, resolveChallenge, suggestion, suggestionMessage, weeklyMissions,
 } from '../lib/engines'
 import { haptic } from '../lib/haptics'
 import { push, setTab } from '../lib/nav'
@@ -32,6 +35,7 @@ export function TodayTab() {
   const lesson = lessonById(plan.lessonId)
   const done = planDoneCount(plan)
   const s = suggestion(stats.unlockedLevel, data.logs)
+  const tree = treeState(data, currentAccountId() ?? 'bolder')
 
   const openPrompt = (item: PlanItem, prompt?: Prompt) => {
     if (!prompt) return
@@ -55,21 +59,23 @@ export function TodayTab() {
           <p className="faint small">{new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
           <h1>{greeting(data.profile.name)}</h1>
         </div>
-        <CalmButton />
+        <button className="icon-btn" aria-label="Settings" onClick={() => push({ name: 'settings' })}><Icon name="gear" /></button>
       </header>
 
-      <Card className="row">
-        <Ring progress={levelProgress(stats.xp)} size={68} label={`Level ${stats.level}, ${Math.round(levelProgress(stats.xp) * 100)}% to next`}>
-          <span className="big-number" style={{ fontSize: 22 }}>{stats.level}</span>
-        </Ring>
-        <div className="grow stack-s">
-          <p className="bold">{levelTitle(stats.level)}</p>
-          <div className="wrap">
-            <Tag color="var(--warm)">{stats.currentStreak > 0 ? `🔥 ${stats.currentStreak}-day streak` : '🌱 Day one'}</Tag>
-            <Tag>⭐ {stats.xp} XP</Tag>
-          </div>
-        </div>
-      </Card>
+      <button className="tree-card tree-card-compact" onClick={() => { haptic('tap'); push({ name: 'progress' }) }}
+        aria-label={`Your tree: ${TREE_STAGES[tree.stage].name}, ${tree.leaves} leaves. Level ${stats.level}, ${stats.xp} XP. Open your progress.`}>
+        <TreeScene tree={tree} height={170} compact />
+        <span className="tree-info row-between">
+          <span className="stack-s" style={{ alignItems: 'flex-start' }}>
+            <span className="bold">{TREE_STAGES[tree.stage].name} · {tree.leaves} {tree.leaves === 1 ? 'leaf' : 'leaves'}</span>
+            <span className="wrap">
+              <Tag color="var(--warm)">{stats.currentStreak > 0 ? `🔥 ${stats.currentStreak}-day streak` : '🌱 Day one'}</Tag>
+              <Tag>⭐ Level {stats.level} · {stats.xp} XP</Tag>
+            </span>
+          </span>
+          <span className="small" style={{ color: '#8ff5d0', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 2 }}>Progress <Icon name="chevron" size={14} /></span>
+        </span>
+      </button>
 
       <Card className="stack-s">
         <div className="row-between">
@@ -108,15 +114,6 @@ export function TodayTab() {
         ))}
         <p className="tiny faint">Missions reset each Monday. Missing one costs nothing.</p>
       </Card>
-
-      <button className="card card-pressable row" onClick={() => push({ name: 'calm' })} style={{ border: '1px solid var(--hairline)' }}>
-        <span style={{ fontSize: 30 }} aria-hidden>🍃</span>
-        <span className="grow">
-          <span className="bold" style={{ display: 'block' }}>Feeling overwhelmed?</span>
-          <span className="small muted">Breathing, grounding and self-compassion tools</span>
-        </span>
-        <Icon name="chevron" />
-      </button>
 
       <NotTherapyFootnote />
 

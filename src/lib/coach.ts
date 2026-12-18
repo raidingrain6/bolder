@@ -105,43 +105,185 @@ export function classify(text: string): Intent {
 
 export const GREETING = 'Hi, I’m your practice coach. I can help you prepare for a challenge, think through something that felt awkward, or pick your next step.\n\nWhat’s on your mind?'
 
-export function localReply(text: string, ctx: CoachContext, variant: number): string {
-  const intent = classify(text)
+/**
+ * Where a guided conversation is up to. Stored on the coach's message, so the next reply
+ * can carry on instead of starting over.
+ */
+export interface CoachFlow {
+  id: 'menu' | 'prep' | 'reflect' | 'step' | 'small'
+  step: number
+  notes: Record<string, string>
+}
+
+export interface CoachTurn { text: string; flow?: CoachFlow }
+
+const MENU = 'I can help in three ways:\n1. Prepare for something coming up\n2. Think through something that already happened\n3. Pick your next small step\n\nWhich would help most? You can just type the number.'
+
+export const MENU_CHOICES = ['1. Prepare for something', '2. Think something through', '3. Next small step']
+
+const flow = (id: CoachFlow['id'], step: number, notes: Record<string, string> = {}): CoachFlow => ({ id, step, notes })
+const quote = (t: string, max = 90) => { const x = t.trim().replace(/\s+/g, ' '); return x.length > max ? `${x.slice(0, max - 1)}…` : x }
+
+function trapNote(text: string): string {
+  const trap = PRIORITY.find((d) => detectDistortions(text).includes(d))
+  if (!trap) return ''
+  const d = DISTORTIONS[trap]
+  return `That sounds like it might be ${d.title.toLowerCase()}: ${d.explanation.toLowerCase()} Worth holding loosely.\n\n`
+}
+
+function startPrep(text: string, hasSituation: boolean): CoachTurn {
+  if (!hasSituation) return { text: 'Let’s prepare. What’s the situation, and when is it?', flow: flow('prep', 0) }
+  return {
+    text: 'Feeling nervous beforehand is normal. It tells you this matters to you, not how it will go.\n\nWhat exactly are you afraid will happen? Try to say it as a prediction, like “I’ll go blank and they’ll think I’m stupid.”',
+    flow: flow('prep', 1, { situation: text }),
+  }
+}
+
+function continueFlow(text: string, f: CoachFlow, ctx: CoachContext): CoachTurn | null {
+  const t = normalize(text)
+  const has = (words: string[]) => words.some((w) => t.includes(w))
+  const first = /^\s*(1|one|first)\b/.test(t)
+  const second = /^\s*(2|two|second)\b/.test(t)
+  const third = /^\s*(3|three|third)\b/.test(t)
+  const notes = { ...f.notes }
+
+  switch (f.id) {
+    case 'menu':
+      if (first || has(['prep', 'prepare', 'get ready', 'coming up', 'upcoming'])) return startPrep(text, false)
+      if (second || has(['happened', 'think through', 'think it through', 'reflect', 'went'])) return { text: 'Okay. What happened? Describe it the way a camera would see it: who was there, what was said and done.', flow: flow('reflect', 0) }
+      if (third || has(['next', 'step', 'suggest', 'challenge'])) return suggestStep(ctx)
+      return null
+
+    case 'prep':
+      if (f.step === 0) return startPrep(text, true)
+      if (f.step === 1) {
+        notes.prediction = text
+        return { text: `${trapNote(text)}How likely does it feel that this will happen, from 0 to 100%? There’s no right answer, just your gut feeling.`, flow: flow('prep', 2, notes) }
+      }
+      if (f.step === 2) {
+        const n = text.match(/\d{1,3}/)?.[0]
+        notes.likelihood = n ? `${Math.min(100, Number(n))}%` : quote(text, 30)
+        const high = n && Number(n) >= 70 ? 'That feels very likely right now, which is how anxiety predicts. That’s exactly why it’s worth testing.\n\n' : ''
+        return { text: `${high}What do you usually do to feel safer in situations like this? For example rehearsing every word, avoiding eye contact, staying on your phone, or keeping quiet. Say “nothing” if none.`, flow: flow('prep', 3, notes) }
+      }
+      {
+        const none = /^\s*(nothing|none|no|nope|idk|not sure)\b/.test(t)
+        const lines = [
+          'Here’s your experiment:',
+          '',
+          `• Situation: ${quote(notes.situation ?? 'your situation')}`,
+          `• Prediction: “${quote(notes.prediction ?? '')}”${notes.likelihood ? ` (${notes.likelihood} likely)` : ''}`,
+          `• Try: ${none ? 'going in without extra safety behaviours and noticing what happens' : `doing a little less of “${quote(text, 60)}”, just as a test`}`,
+          '',
+          'You don’t need to feel calm for it to count. Afterwards, check: did the prediction happen, partly, or not at all? Logging it in Practice lets you compare fear with reality over time.',
+          '',
+          'Come back and tell me how it went, if you like.',
+        ]
+        return { text: lines.join('\n') }
+      }
+
+    case 'reflect':
+      if (f.step === 0) {
+        notes.event = text
+        return { text: 'Thanks. That sounds uncomfortable. What went through your mind about it? For example, what were you afraid it meant about you, or what they thought?', flow: flow('reflect', 1, notes) }
+      }
+      if (f.step === 1) {
+        notes.thought = text
+        return { text: `${trapNote(text)}Let’s check it against the facts. What did the other person actually say or do, during or afterwards? Anything that doesn’t fit the worst version?`, flow: flow('reflect', 2, notes) }
+      }
+      if (f.step === 2) {
+        notes.evidence = text
+        return { text: 'If a close friend told you this exact story, what would you say to them?', flow: flow('reflect', 3, notes) }
+      }
+      return {
+        text: `That’s a kinder way to see it, and often a more accurate one. Try saying it to yourself:\n\n“${quote(text, 160)}”\n\nThis isn’t about pretending it went perfectly. It’s about seeing it in proportion. Awkward moments usually matter much less to other people than to us (the “spotlight effect”).\n\nIf you want to keep this, write it up as a thought record in Practice › Journal.`,
+      }
+
+    case 'step':
+      if (f.step === 0) {
+        if (has(['too big', 'too hard', 'too much', 'scary', 'can’t', "can't", 'no way', 'not ready', 'big'])) {
+          return { text: `Let’s make it smaller. Some ways to shrink any challenge:\n• do it for less time\n• do it with someone you trust nearby\n• pick a level ${Math.max(1, ctx.suggestedLevel - 1)} challenge from Practice › Ladder\n\nWhich smaller version could you do? And when?`, flow: flow('step', 1) }
+        }
+        if (has(['too small', 'too easy', 'easy', 'bigger', 'harder'])) {
+          return { text: `Good sign. Try a level ${Math.min(10, ctx.suggestedLevel + 1)} challenge from Practice › Ladder, or the next step in your programme.\n\nWhen and where could you try it?`, flow: flow('step', 1) }
+        }
+        return { text: 'When and where will you do it? Being specific, like “after lunch, at the shop near my house”, makes people much more likely to follow through.', flow: flow('step', 1) }
+      }
+      return { text: `Got it: ${quote(text, 80)}.\n\nBefore you go, write down what you’re afraid will happen. Afterwards, log what actually happened in Practice. And if it doesn’t happen today, that’s fine too. No penalty, just try again another day.` }
+
+    case 'small':
+      return { text: 'That counts. Small steps are how this works. When could you do it?', flow: flow('step', 1) }
+  }
+}
+
+function suggestStep(ctx: CoachContext): CoachTurn {
+  let text = `Here’s a good next step for where you are (level ${ctx.suggestedLevel}):\n\n→ ${ctx.suggestedChallenge}`
+  if (ctx.program) text += `\n\nIt fits your programme: ${ctx.program}.`
+  else if (ctx.activeFear) text += `\n\nFrom your own fear ladder, the next one is: ${ctx.activeFear}.`
+  text += '\n\nDoes that feel doable, too big, or too small?'
+  return { text, flow: flow('step', 0) }
+}
+
+/** One turn of the on-device coach. `prev` is where the conversation was up to, if anywhere. */
+export function coachTurn(text: string, ctx: CoachContext, prev: CoachFlow | undefined, variant: number): CoachTurn {
+  const t = normalize(text)
   const pickOne = (options: string[]) => options[Math.abs(variant) % options.length]
+
+  if (prev && /\b(stop|never mind|nevermind|something else|forget it|start over)\b/.test(t)) {
+    return { text: `No problem. ${MENU}`, flow: flow('menu', 0) }
+  }
+  // Mid-conversation, keep going, unless the message is clearly one of the beliefs worth gently questioning.
+  const myth = findMyth(t)
+  if (prev && !myth) {
+    const next = continueFlow(text, prev, ctx)
+    if (next) return next
+  }
+
+  const intent = classify(text)
   switch (intent.kind) {
     case 'myth':
-      return MYTHS.find((m) => m.id === intent.id)!.reply
+      return { text: MYTHS.find((m) => m.id === intent.id)!.reply }
     case 'guarantee':
-      return 'I want to be honest with you rather than just reassuring: no one can promise anxiety will disappear completely. Some anxiety is a normal part of being human.\n\nWhat research does show is that practising, by testing your predictions and dropping safety behaviours, helps many people feel anxiety less intensely and stop letting it make their decisions.\n\nWhat’s one thing you’d do more of if anxiety had less say?'
+      return { text: 'I want to be honest with you rather than just reassuring: no one can promise anxiety will disappear completely. Some anxiety is a normal part of being human.\n\nWhat research does show is that practising, by testing your predictions and dropping safety behaviours, helps many people feel anxiety less intensely and stop letting it make their decisions.\n\nWhat’s one thing you’d do more of if anxiety had less say?' }
     case 'trap': {
       const d = DISTORTIONS[intent.trap]
-      return `I noticed something that might be ${d.title.toLowerCase()}: ${d.explanation.toLowerCase()}\n\nIt’s a very common pattern, and noticing it is a skill in itself. Let’s test it:\n\n→ ${d.question}\n\nIf you want to go deeper, a thought record in the Journal walks through the evidence step by step.`
+      return {
+        text: `I noticed something that might be ${d.title.toLowerCase()}: ${d.explanation.toLowerCase()}\n\nIt’s a very common pattern, and noticing it is a skill in itself. Let’s test it:\n\n→ ${d.question}`,
+        flow: flow('reflect', 3, { thought: text }),
+      }
     }
     case 'postEvent':
-      return pickOne([
-        'That sounds uncomfortable, and it makes sense it’s on your mind. Replaying awkward moments is something almost everyone does, and it usually makes the memory feel worse than the moment was.\n\nTwo questions:\n1. What did the other person actually do or say? Just the observable facts.\n2. If a friend told you this story, what would you say to them?',
-        'Awkward moments feel huge from the inside. Research on the “spotlight effect” suggests other people notice and remember them far less than we think.\n\nCan you name one part of that interaction that went okay, even something small?',
-      ])
+      return {
+        text: pickOne([
+          'That sounds uncomfortable, and it makes sense it’s on your mind. Replaying awkward moments is something almost everyone does, and it usually makes the memory feel worse than the moment was.\n\nWhat went through your mind about it? What were you afraid it meant?',
+          'Awkward moments feel huge from the inside. Research on the “spotlight effect” suggests other people notice and remember them far less than we think.\n\nWhat’s the thought that keeps coming back about it?',
+        ]),
+        flow: flow('reflect', 1, { event: text }),
+      }
     case 'success': {
       const drop = ctx.averageAnxietyDrop
       const extra = drop !== null && drop > 0 ? `\n\nAcross your logged challenges, anxiety has been about ${drop.toFixed(1)} points lower afterwards than before. That’s your own evidence.` : ''
-      return `That’s worth noticing. You did something your anxiety didn’t want you to do.${extra}\n\nWhat did you learn? Was there a gap between what you predicted and what actually happened? Logging it in Practice helps the learning stick.`
+      return { text: `That’s worth noticing. You did something your anxiety didn’t want you to do.${extra}\n\nWhat did you learn? Was there a gap between what you predicted and what actually happened? Logging it in Practice helps the learning stick.` }
     }
     case 'preEvent':
-      return 'Feeling nervous beforehand is normal. It tells you this matters to you, not how it will go. Let’s turn it into an experiment:\n\n1. What exactly are you afraid will happen?\n2. How likely does it feel, 0–100%?\n3. Which safety behaviour could you try dropping, like rehearsing or avoiding eye contact?\n\nAfterwards, compare what happened with your prediction. You don’t need to feel calm for it to count.'
+      return startPrep(text, text.trim().split(/\s+/).length > 4)
     case 'lowMotivation':
-      return `Low-energy days happen, and that’s okay. There’s no penalty for resting.\n\nIf you’d like to do something, make it tiny: a smaller version of today’s challenge, or two minutes in Calm Mode. Small steps still count.\n\nToday’s suggestion: ${ctx.suggestedChallenge}. What would the smallest version of that look like?`
-    case 'wantsChallenge': {
-      let reply = `Based on your progress, here’s a good next step (level ${ctx.suggestedLevel}):\n\n→ ${ctx.suggestedChallenge}\n\nBefore you go, write down your prediction. Afterwards, log what actually happened.`
-      if (ctx.activeFear) reply += `\n\nFrom your own fear ladder, the next one to work on is: ${ctx.activeFear}.`
-      return reply
-    }
+      return {
+        text: `Low-energy days happen, and that’s okay. There’s no penalty for resting.\n\nIf you’d like to do something, make it tiny: a smaller version of today’s challenge, or two minutes in Calm. Small steps still count.\n\nToday’s suggestion: ${ctx.suggestedChallenge}. What would the smallest version of that look like?`,
+        flow: flow('small', 0),
+      }
+    case 'wantsChallenge':
+      return suggestStep(ctx)
     case 'general':
-      return pickOne([
-        'Thanks for sharing that. Can you tell me a bit more? Was it a specific situation, or a feeling that’s been around for a while?',
-        'I’m listening. If it helps, I can:\n• help you prepare for a situation\n• think through something that already happened\n• suggest your next small step\n\nWhich would be most useful?',
-      ])
+      if (/\b(prep|prepare|get ready)\b/.test(t)) return startPrep(text, false)
+      if (/^\s*(hi|hello|hey|yo|salam|assalam)/.test(t)) return { text: `Hi! ${MENU}`, flow: flow('menu', 0) }
+      return { text: pickOne([`Thanks for telling me. ${MENU}`, `I’m listening. ${MENU}`]), flow: flow('menu', 0) }
   }
+}
+
+/** Stateless version (one message, no conversation so far). */
+export function localReply(text: string, ctx: CoachContext, variant: number): string {
+  return coachTurn(text, ctx, undefined, variant).text
 }
 
 // ---------------------------------------------------------------------------

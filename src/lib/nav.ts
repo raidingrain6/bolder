@@ -3,7 +3,7 @@
 
 import { useSyncExternalStore } from 'react'
 
-export type Tab = 'today' | 'practice' | 'coach' | 'learn' | 'progress'
+export type Tab = 'today' | 'practice' | 'calm' | 'coach' | 'learn'
 
 export type Screen =
   | { name: 'lesson'; id: string; fromPlan?: boolean }
@@ -15,6 +15,7 @@ export type Screen =
   | { name: 'recordNew' }
   | { name: 'topic'; id: string }
   | { name: 'calm' }
+  | { name: 'progress' }
   | { name: 'calmTool'; id: string }
   | { name: 'settings' }
   | { name: 'safety'; crisis?: boolean }

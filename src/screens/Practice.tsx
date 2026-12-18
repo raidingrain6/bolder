@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { LEVELS, MAX_LEVEL, challengesAtLevel } from '../content/ladder'
 import { sources } from '../content/citations'
 import {
-  Bar, CalmButton, Card, Chip, Icon, Page, RatingSlider, Segmented, Tag, TextField, WhyThisWorks, distressColor,
+  Bar, Card, Chip, Icon, Page, RatingSlider, Segmented, Tag, TextField, WhyThisWorks, distressColor,
 } from '../components/ui'
 import {
   COMPLETIONS_TO_UNLOCK, RECOMMENDED_REPS, computeStats, fearPlan, fearRef, ladderRef, levelForSuds, progressTowardUnlock,
@@ -24,8 +24,8 @@ export function PracticeTab() {
     <div className="screen">
       <header className="screen-header">
         <h1>Practice</h1>
-        <CalmButton />
       </header>
+      <p className="muted tab-intro">Things to try in real life, one small step at a time.</p>
       <Segmented label="Practice sections" value={segment} onChange={setSegment}
         options={[{ value: 'programme', label: 'Programme' }, { value: 'ladder', label: 'Ladder' }, { value: 'fears', label: 'Fears' }, { value: 'journal', label: 'Journal' }]} />
       {segment === 'programme' && <ProgramView />}

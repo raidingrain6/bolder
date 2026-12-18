@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { CalmButton, Icon, NotTherapyFootnote, Sheet } from '../components/ui'
-import { GREETING, MODEL_OPTIONS, cloudReply, localReply, type CoachContext } from '../lib/coach'
+import { Icon, NotTherapyFootnote, Sheet } from '../components/ui'
+import { GREETING, MENU_CHOICES, MODEL_OPTIONS, cloudReply, coachTurn, type CoachContext } from '../lib/coach'
 import { activeFear, computeStats, resolveChallenge } from '../lib/engines'
 import { haptic } from '../lib/haptics'
 import { push } from '../lib/nav'
@@ -55,6 +55,8 @@ export function CoachTab() {
     if (!message || busy) return
     haptic('tap')
     setText('')
+    const lastCoach = [...getData().coach].reverse().find((m) => m.role === 'assistant')
+    const prevFlow = lastCoach?.flow
     addCoachMessage({ role: 'user', text: message })
 
     // Safety first, always on device: crisis language never goes to coaching, local or cloud.
@@ -72,11 +74,13 @@ export function CoachTab() {
         addCoachMessage({ role: 'assistant', text: reply, source: 'cloud' })
       } else {
         await new Promise((r) => setTimeout(r, 550))
-        addCoachMessage({ role: 'assistant', text: localReply(message, ctx, getData().coach.length), source: 'local' })
+        const turn = coachTurn(message, ctx, prevFlow, getData().coach.length)
+        addCoachMessage({ role: 'assistant', text: turn.text, flow: turn.flow, source: 'local' })
       }
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'The cloud coach is unavailable.'
-      addCoachMessage({ role: 'assistant', text: `${localReply(message, ctx, getData().coach.length)}\n\n(The cloud coach couldn’t be reached, so the on-device coach answered. ${reason})`, source: 'local' })
+      const turn = coachTurn(message, ctx, prevFlow, getData().coach.length)
+      addCoachMessage({ role: 'assistant', text: `${turn.text}\n\n(The cloud coach couldn’t be reached, so the on-device coach answered. ${reason})`, flow: turn.flow, source: 'local' })
     } finally {
       setBusy(false)
     }
@@ -87,7 +91,6 @@ export function CoachTab() {
       <header className="screen-header">
         <h1>Coach</h1>
         <button className="icon-btn" aria-label="Coach options" onClick={() => setMenu(true)}><Icon name="more" /></button>
-        <CalmButton />
       </header>
       <div className="card flat small row" style={{ padding: '10px 14px' }}>
         <span aria-hidden>{cloud ? '☁️' : '🔒'}</span>
@@ -112,6 +115,11 @@ export function CoachTab() {
         <div ref={endRef} />
       </div>
 
+      {!busy && coach[coach.length - 1]?.flow?.id === 'menu' && (
+        <div className="wrap">
+          {MENU_CHOICES.map((q) => <button key={q} className="chip" onClick={() => send(q)}>{q}</button>)}
+        </div>
+      )}
       {coach.length === 0 && (
         <div className="wrap">
           {QUICK.map((q) => <button key={q} className="chip" onClick={() => send(q)}>{q}</button>)}

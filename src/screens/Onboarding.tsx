@@ -30,15 +30,17 @@ export function Onboarding() {
   const [confidence, setConfidence] = useState(4)
   const [fears, setFears] = useState<string[]>([])
   const [name, setName] = useState(() => getData().profile.name)
-  const [reminders, setReminders] = useState(true)
+  const [reminders, setReminders] = useState(false)
   const [time, setTime] = useState('18:30')
-  const [anchor, setAnchor] = useState('After I have lunch')
+  const [anchor, setAnchor] = useState('')
   const [struggling, setStruggling] = useState(false)
   const [programId, setProgramId] = useState<string | null>(null)
   const [programSuds, setProgramSuds] = useState(60)
 
   const id = PAGES[page]
   const canContinue = id !== 'goals' || goals.length > 0
+  // Optional pages say “Skip” until something is chosen, so it’s clear nothing is required.
+  const skippable = (id === 'fears' && fears.length === 0) || (id === 'program' && !programId) || (id === 'habit' && !anchor.trim() && !reminders)
   const next = () => { haptic('tap'); setPage((p) => Math.min(p + 1, PAGES.length - 1)); window.scrollTo({ top: 0 }) }
   const back = () => setPage((p) => Math.max(p - 1, 0))
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
@@ -207,7 +209,7 @@ export function Onboarding() {
 
       {id === 'ready'
         ? <button className="btn btn-primary" onClick={finish}>Start my first day</button>
-        : <button className="btn btn-primary" onClick={next} disabled={!canContinue}>Continue</button>}
+        : <button className={`btn ${skippable ? 'btn-secondary' : 'btn-primary'}`} onClick={next} disabled={!canContinue}>{skippable ? 'Skip for now' : 'Continue'}</button>}
     </div>
   )
 }

@@ -3,6 +3,17 @@ import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import './index.css'
 
+// While developing, never let an installed copy of the app (a service worker from an earlier build)
+// keep serving old files on localhost. Clear it once, then reload into the current code.
+if (import.meta.env.DEV && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations().then(async (regs) => {
+    if (!regs.length) return
+    await Promise.all(regs.map((r) => r.unregister()))
+    if ('caches' in window) await Promise.all((await caches.keys()).map((k) => caches.delete(k)))
+    location.reload()
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

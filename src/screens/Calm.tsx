@@ -1,14 +1,32 @@
 import { useEffect, useState } from 'react'
 import { CALM_TOOLS, calmToolById, type CalmTool } from '../content/calmTools'
-import { Card, Icon, Page, RatingSlider, WhyThisWorks } from '../components/ui'
+import { Card, Icon, Page, RatingSlider } from '../components/ui'
+import { formatCitation } from '../content/citations'
 import { haptic } from '../lib/haptics'
 import { push } from '../lib/nav'
 import { logCalm } from '../lib/store'
 
+export function CalmTab() {
+  return (
+    <div className="screen calm-mode">
+      <header className="screen-header"><h1>Calm</h1></header>
+      <CalmList />
+    </div>
+  )
+}
+
 export function CalmModeScreen() {
   return (
     <Page title="Calm Mode" className="calm-mode">
-      <h1 style={{ fontSize: 30 }}>You’re safe to feel this.</h1>
+      <CalmList />
+    </Page>
+  )
+}
+
+function CalmList() {
+  return (
+    <>
+      <h2 style={{ fontSize: 26 }}>You’re safe to feel this.</h2>
       <p className="muted">Anxiety is uncomfortable, and it passes. Pick whatever feels right.</p>
       <div className="stack-s">
         {CALM_TOOLS.map((t) => (
@@ -26,7 +44,7 @@ export function CalmModeScreen() {
         <span style={{ fontSize: 24 }} aria-hidden>☎️</span>
         <span className="grow"><span className="bold" style={{ display: 'block' }}>If you’re in crisis</span><span className="small muted">Emergency numbers and helplines for your country</span></span>
       </button>
-    </Page>
+    </>
   )
 }
 
@@ -54,6 +72,7 @@ export function CalmToolScreen({ id }: { id: string }) {
           </Card>
           <button className="btn btn-primary" onClick={() => { setRate(true); setStage('doing') }}>Begin</button>
           <button className="btn btn-ghost" onClick={() => { setRate(false); setStage('doing') }}>Skip rating and begin</button>
+          <AboutTool tool={tool} />
         </>
       )}
       {stage === 'doing' && (
@@ -63,7 +82,6 @@ export function CalmToolScreen({ id }: { id: string }) {
           {tool.kind === 'steps' && <GuidedSteps steps={tool.steps ?? []} />}
           {tool.caution && <p className="small" style={{ color: 'var(--intense)' }}>⚠️ {tool.caution}</p>}
           <button className="btn btn-primary" onClick={() => (rate ? setStage('after') : finish())}>I’m done</button>
-          <WhyThisWorks text={tool.science} evidence={tool.evidence} sources={tool.sources} title="The science, honestly" />
         </>
       )}
       {stage === 'after' && (
@@ -73,9 +91,38 @@ export function CalmToolScreen({ id }: { id: string }) {
             <p className="small muted">{after < before ? `That’s ${before - after} points lower.` : 'No change is okay too. Feelings move at their own pace.'}</p>
           </Card>
           <button className="btn btn-primary" onClick={finish}>Save</button>
+          <AboutTool tool={tool} />
         </>
       )}
     </Page>
+  )
+}
+
+/** Kept out of the way: a calm exercise shouldn't open with study names. Plain words first, then articles, then papers. */
+function AboutTool({ tool }: { tool: CalmTool }) {
+  return (
+    <details className="why about-tool">
+      <summary><span>Why this helps · sources</span></summary>
+      <div className="stack-s" style={{ marginTop: 10 }}>
+        <p className="small">{tool.plain}</p>
+        {tool.articles.length > 0 && (
+          <>
+            <p className="kicker">Read more</p>
+            <ul className="article-links">
+              {tool.articles.map((a) => (
+                <li key={a.url}><a href={a.url} target="_blank" rel="noopener noreferrer">{a.title}</a> <span className="faint">· {a.site}</span></li>
+              ))}
+            </ul>
+          </>
+        )}
+        {tool.sources.length > 0 && (
+          <>
+            <p className="kicker">Research behind it</p>
+            <ol className="sources">{tool.sources.map((s) => <li key={s.id}>{formatCitation(s)}</li>)}</ol>
+          </>
+        )}
+      </div>
+    </details>
   )
 }
 

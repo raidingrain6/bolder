@@ -172,6 +172,8 @@ export interface CoachMessage {
   text: string
   safety?: boolean
   source?: 'local' | 'cloud'
+  /** On-device coach only: where a guided conversation is up to. */
+  flow?: { id: 'menu' | 'prep' | 'reflect' | 'step' | 'small'; step: number; notes: Record<string, string> }
 }
 
 export interface CalmSession {
