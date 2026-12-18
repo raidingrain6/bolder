@@ -169,7 +169,7 @@ function TreeCard() {
   const tree = treeState(data, currentAccountId() ?? 'bolder')
   const stage = TREE_STAGES[tree.stage]
   return (
-    <div className="tree-card" role="figure" aria-label={`Your tree: ${stage.name}. ${tree.leaves} leaves, ${tree.glowingLeaves} glowing, ${tree.orbs} spirit orbs.`}>
+    <div className="tree-card" role="figure" aria-label={`Your tree: ${stage.name}. ${tree.leaves} blossoms, ${tree.glowingLeaves} glowing, ${tree.orbs} lanterns.`}>
       <TreeScene tree={tree} height={320} />
       <div className="tree-info stack-s">
         <div className="row-between">
@@ -180,9 +180,9 @@ function TreeCard() {
           <span className="small muted" style={{ textAlign: 'right' }}>{stage.blurb}</span>
         </div>
         <div className="tree-stats">
-          <span><b>{tree.leaves}</b> leaves</span>
+          <span><b>{tree.leaves}</b> blossoms</span>
           <span><b>{tree.glowingLeaves}</b> glowing</span>
-          <span><b>{tree.orbs}</b> spirit orbs</span>
+          <span><b>{tree.orbs}</b> lanterns</span>
         </div>
         {tree.next ? (
           <div className="stack-s">
@@ -191,13 +191,13 @@ function TreeCard() {
               <p key={n.label} className="small" style={{ opacity: n.done ? 0.6 : 1 }}>{n.done ? '✓' : '○'} {n.label}</p>
             ))}
           </div>
-        ) : <p className="small">Fully grown. Every leaf from here is extra.</p>}
+        ) : <p className="small">Fully grown. Every blossom from here is extra.</p>}
         <details className="why">
           <summary><span>How your tree grows</span></summary>
           <div className="stack-s small" style={{ marginTop: 8 }}>
-            <p>🍃 <b>A leaf</b> for every day you practise anything: a challenge, a lesson, the journal or Calm.</p>
-            <p>✨ <b>Leaves glow</b> on days your anxiety came down during a challenge, or the thing you feared didn’t happen.</p>
-            <p>🔮 <b>Spirit orbs</b> appear as your fear ratings fall: one for every {SUDS_PER_ORB} points, and one for each fear you master.</p>
+            <p>🌸 <b>A blossom</b> for every day you practise anything: a challenge, a lesson, the journal or Calm.</p>
+            <p>✨ <b>Blossoms glow</b> on days your anxiety came down during a challenge, or the thing you feared didn’t happen.</p>
+            <p>🏮 <b>Lanterns</b> appear as your fear ratings fall: one for every {SUDS_PER_ORB} points, and one for each fear you master.</p>
             <p>🌳 <b>New stages</b> need steady practice and gradually braver steps, so the tree can’t be rushed.</p>
             <p>💤 <b>It never wilts.</b> Skipping days costs nothing. The tree just waits.</p>
           </div>

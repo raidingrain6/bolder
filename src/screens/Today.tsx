@@ -63,17 +63,17 @@ export function TodayTab() {
       </header>
 
       <button className="tree-card tree-card-compact" onClick={() => { haptic('tap'); push({ name: 'progress' }) }}
-        aria-label={`Your tree: ${TREE_STAGES[tree.stage].name}, ${tree.leaves} leaves. Level ${stats.level}, ${stats.xp} XP. Open your progress.`}>
+        aria-label={`Your tree: ${TREE_STAGES[tree.stage].name}, ${tree.leaves} ${tree.leaves === 1 ? 'blossom' : 'blossoms'}. Level ${stats.level}, ${stats.xp} XP. Open your progress.`}>
         <TreeScene tree={tree} height={170} compact />
         <span className="tree-info row-between">
           <span className="stack-s" style={{ alignItems: 'flex-start' }}>
-            <span className="bold">{TREE_STAGES[tree.stage].name} · {tree.leaves} {tree.leaves === 1 ? 'leaf' : 'leaves'}</span>
+            <span className="bold">{TREE_STAGES[tree.stage].name} · {tree.leaves} {tree.leaves === 1 ? 'blossom' : 'blossoms'}</span>
             <span className="wrap">
               <Tag color="var(--warm)">{stats.currentStreak > 0 ? `🔥 ${stats.currentStreak}-day streak` : '🌱 Day one'}</Tag>
               <Tag>⭐ Level {stats.level} · {stats.xp} XP</Tag>
             </span>
           </span>
-          <span className="small" style={{ color: '#8ff5d0', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 2 }}>Progress <Icon name="chevron" size={14} /></span>
+          <span className="small" style={{ color: '#fbc4da', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 2 }}>Progress <Icon name="chevron" size={14} /></span>
         </span>
       </button>
 

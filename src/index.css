@@ -328,28 +328,33 @@ details.about-tool { opacity: 0.85; }
 .tab-calm[aria-current='page'] { color: var(--calm); }
 
 /* The tree */
-.tree-card { display: block; width: 100%; padding: 0; border-radius: 22px; overflow: hidden; background: #0b0d18; border: 1px solid rgba(143, 245, 208, 0.18); color: #eef1ff; text-align: left; font: inherit; }
+.tree-card { display: block; width: 100%; padding: 0; border-radius: 22px; overflow: hidden; background: #141327; border: 1px solid rgba(251, 196, 218, 0.2); color: #eef1ff; text-align: left; font: inherit; }
 button.tree-card { cursor: pointer; }
 .tree-card svg { display: block; }
-.tree-card .tree-info { padding: 14px 16px 16px; background: linear-gradient(180deg, #0b0d18, #121628); }
+.tree-card .tree-info { padding: 14px 16px 16px; background: #17141f; }
 .tree-card .muted, .tree-card .faint { color: #b8bfd9; }
-.tree-card .kicker { color: #8ff5d0; }
+.tree-card .kicker { color: #fbc4da; }
 .tree-card details.why { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.08); color: #eef1ff; }
 .tree-stats { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; color: #cfd6f5; }
-.tree-stats b { color: #ffe38a; font-size: 17px; }
+.tree-stats b { color: #fbc4da; font-size: 17px; }
 .tree-card-compact .tree-info { padding: 12px 14px 14px; }
 .tree-card-compact .tag { background: rgba(255,255,255,.08); }
 .tree-scene .star { animation: twinkle 4s ease-in-out infinite; opacity: .6; }
 .tree-scene .seed-pulse { animation: seedPulse 3s ease-in-out infinite; transform-origin: 150px 259px; }
-.tree-scene .leaf.newest { animation: leafGlow 2.6s ease-in-out infinite; transform-box: fill-box; }
-.tree-scene .orb { animation: bob 5s ease-in-out infinite; }
-.tree-scene .firefly { animation: drift 7s ease-in-out infinite; opacity: 0; }
+.tree-scene .bloom.newest { animation: bloomGlow 2.6s ease-in-out infinite; }
+.tree-scene .lantern { animation: sway 5s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 0; }
+.tree-scene .petal { opacity: 0; animation-name: petalFall; animation-timing-function: linear; animation-iteration-count: infinite; transform: translate(var(--x), var(--y)); }
+@keyframes bloomGlow { 0%, 100% { opacity: 1 } 50% { opacity: .6 } }
+@keyframes sway { 0%, 100% { transform: rotate(-4deg) } 50% { transform: rotate(4deg) } }
+@keyframes petalFall {
+  0% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--rot)) }
+  10% { opacity: .9 }
+  85% { opacity: .8 }
+  100% { opacity: 0; transform: translate(calc(var(--x) + var(--dx)), calc(var(--y) + var(--fall))) rotate(calc(var(--rot) + 300deg)) }
+}
 @keyframes twinkle { 0%, 100% { opacity: .25 } 50% { opacity: .9 } }
 @keyframes seedPulse { 0%, 100% { opacity: .75; transform: scale(1) } 50% { opacity: 1; transform: scale(1.12) } }
-@keyframes leafGlow { 0%, 100% { opacity: 1 } 50% { opacity: .55 } }
-@keyframes bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-4px) } }
-@keyframes drift { 0% { opacity: 0; transform: translate(0, 0) } 30% { opacity: .9 } 70% { opacity: .7 } 100% { opacity: 0; transform: translate(12px, -26px) } }
 @media (prefers-reduced-motion: reduce) {
   .tree-scene * { animation: none !important; }
-  .tree-scene .firefly { opacity: .6; }
+  .tree-scene .petal { display: none; }
 }

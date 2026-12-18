@@ -1,142 +1,180 @@
 import { useMemo } from 'react'
-import { GROUND_Y, TREE_STAGES, treeShape, type TreeState } from '../lib/tree'
+import { GROUND_Y, TREE_STAGES, treeShape, type Branch, type TreeState } from '../lib/tree'
 import { seeded } from '../lib/util'
 
-const LEAF = 'M0 0 Q4 -4.6 10 0 Q4 4.6 0 0Z'
+// Blossom pinks, from pale to deep. Glowing days use the bright, almost-white bloom.
+const PINKS = ['#fde2ee', '#fbc4da', '#f7a8c8', '#f48fb1', '#ec6f9f', '#e0568c']
+const GLOW_PINK = '#ffe3ef'
+const PETAL = 'M0 0 C2 -2.6 5.2 -2 5.6 0 C5.2 2 2 2.6 0 0Z'
 
-/** A night-sky scene with the user's tree. Decorative: the numbers are always given in text beside it. */
+/** A tapered limb with a slight curve, so the wood looks grown rather than drawn with a ruler. */
+function limbPath(b: Branch): string {
+  const dx = b.x2 - b.x1
+  const dy = b.y2 - b.y1
+  const len = Math.hypot(dx, dy) || 1
+  const nx = -dy / len
+  const ny = dx / len
+  const mx = (b.x1 + b.x2) / 2 + nx * b.bend
+  const my = (b.y1 + b.y2) / 2 + ny * b.bend
+  const a = b.w / 2
+  const c = b.w2 / 2
+  const m = (a + c) / 2
+  return [
+    `M${(b.x1 + nx * a).toFixed(1)} ${(b.y1 + ny * a).toFixed(1)}`,
+    `Q${(mx + nx * m).toFixed(1)} ${(my + ny * m).toFixed(1)} ${(b.x2 + nx * c).toFixed(1)} ${(b.y2 + ny * c).toFixed(1)}`,
+    `L${(b.x2 - nx * c).toFixed(1)} ${(b.y2 - ny * c).toFixed(1)}`,
+    `Q${(mx - nx * m).toFixed(1)} ${(my - ny * m).toFixed(1)} ${(b.x1 - nx * a).toFixed(1)} ${(b.y1 - ny * a).toFixed(1)}Z`,
+  ].join(' ')
+}
+
+/** Twilight scene with the user's cherry tree. Decorative: the numbers are always given in text beside it. */
 export function TreeScene({ tree, height = 300, compact = false }: { tree: TreeState; height?: number; compact?: boolean }) {
   const { stage, leaves, leafGlow, orbs, seed } = tree
   const shape = useMemo(() => treeShape(stage, seed), [stage, seed])
+
   const stars = useMemo(() => {
     const r = seeded(seed + 99)
-    return Array.from({ length: 60 }, () => ({ x: -200 + r() * 700, y: -40 + r() * 210, s: 0.4 + r() * 1.1, d: r() * 4 }))
+    return Array.from({ length: 50 }, () => ({ x: -200 + r() * 700, y: -60 + r() * 190, s: 0.3 + r() * 0.9, d: r() * 4 }))
   }, [seed])
 
-  // Leaves: one per practice day. If there are more days than places on this size of tree, they gather
-  // more densely on the same branches until the tree grows its next stage.
-  const leafNodes = useMemo(() => {
+  // One blossom cluster per day of practice. With more days than places on this size of tree,
+  // clusters gather more densely on the same branches until the tree grows its next stage.
+  const clusters = useMemo(() => {
     const spots = shape.spots
     if (!spots.length) return []
     const r = seeded(seed + 3)
+    const size = stage <= 1 ? 3.2 : stage === 2 ? 3.6 : 4.4 + stage * 0.3
     return leafGlow.map((glow, i) => {
       const base = spots[i % spots.length]
       const lap = Math.floor(i / spots.length)
-      const off = lap ? { x: (r() - 0.5) * 9, y: (r() - 0.5) * 9 } : { x: 0, y: 0 }
-      return { x: base.x + off.x, y: base.y + off.y, angle: (base.angle * 180) / Math.PI + lap * 40, glow, hue: 150 + r() * 30, newest: i === leafGlow.length - 1 }
+      const cx = base.x + (lap ? (r() - 0.5) * 10 : 0)
+      const cy = base.y + (lap ? (r() - 0.5) * 8 : 0)
+      const petals = Array.from({ length: 4 + Math.floor(r() * 3) }, () => ({
+        x: cx + (r() - 0.5) * size * 1.6,
+        y: cy + (r() - 0.5) * size * 1.3,
+        r: size * (0.45 + r() * 0.45),
+        c: glow ? GLOW_PINK : PINKS[1 + Math.floor(r() * (PINKS.length - 1))],
+      }))
+      return { glow, petals, newest: i === leafGlow.length - 1 }
     })
-  }, [shape, leafGlow, seed])
+  }, [shape, leafGlow, seed, stage])
 
-  const orbNodes = useMemo(() => {
+  // A soft pink canopy behind the blossoms: the reward for reaching a stage, so a grown tree looks full.
+  const canopy = useMemo(() => {
+    if (stage < 3) return []
+    const r = seeded(seed + 11)
+    return shape.spots.map((s) => ({ x: s.x, y: s.y + 2, r: 7 + stage * 1.8 + r() * 5, c: PINKS[2 + Math.floor(r() * 4)] }))
+  }, [shape, seed, stage])
+
+  const lanterns = useMemo(() => {
     const r = seeded(seed + 5)
     const tips = shape.tips.length ? shape.tips : shape.spots
     return Array.from({ length: Math.min(orbs, 24) }, (_, i) => {
       const t = tips[Math.floor(r() * tips.length)] ?? { x: 150, y: GROUND_Y - 30 }
-      return { x: t.x + (r() - 0.5) * 8, y: t.y + 8 + r() * 6, d: (i % 5) * 0.7 }
+      return { x: t.x + (r() - 0.5) * 6, y: t.y + 6, drop: 5 + r() * 7, d: (i % 5) * 0.8 }
     })
   }, [orbs, shape, seed])
 
-  // Frame the tree: zoom in on small ones, fit the whole crown of big ones.
-  const top = shape.branches.reduce((m, b) => Math.min(m, b.y2, b.y1), GROUND_Y) - 34
-  const size = Math.max(stage === 0 ? 70 : 100, GROUND_Y + 26 - top)
-  const viewBox = `${150 - size / 2} ${GROUND_Y + 26 - size} ${size} ${size}`
+  const falling = useMemo(() => {
+    if (stage < 2) return []
+    const r = seeded(seed + 31)
+    const spots = shape.spots
+    return Array.from({ length: 4 + stage * 3 }, () => {
+      const s = spots[Math.floor(r() * spots.length)]
+      return { x: s.x, y: s.y, dx: (r() - 0.2) * 40, d: r() * 9, dur: 7 + r() * 5, rot: r() * 360 }
+    })
+  }, [shape, seed, stage])
 
-  const leafScale = stage <= 1 ? 1.5 : stage === 2 ? 1.15 : stage <= 4 ? 0.95 : 0.8
-  const glowStrength = Math.min(1, 0.25 + stage * 0.12)
-  const fireflies = stage >= 3 ? stage * 3 : 0
+  // Frame the tree: zoom in on small ones, fit the whole crown of big ones.
+  const pts = [...shape.branches.flatMap((b) => [b.y1, b.y2]), ...shape.spots.map((s) => s.y)]
+  const top = Math.min(GROUND_Y, ...pts) - 22
+  const left = Math.min(150, ...shape.spots.map((s) => s.x)) - 18
+  const right = Math.max(150, ...shape.spots.map((s) => s.x)) + 18
+  const size = Math.max(stage === 0 ? 70 : 100, GROUND_Y + 26 - top, (right - left) * 0.62)
+  const viewBox = `${150 - size / 2} ${GROUND_Y + 26 - size} ${size} ${size}`
+  const carpet = Math.min(1, leaves / 60)
 
   return (
     <svg className={`tree-scene stage-${stage}${compact ? ' compact' : ''}`} viewBox={viewBox} width="100%" height={height}
       preserveAspectRatio="xMidYMax meet" aria-hidden>
       <defs>
-        <radialGradient id="sky" cx="50%" cy="85%" r="85%">
-          <stop offset="0%" stopColor="#1d2f3f" />
-          <stop offset="55%" stopColor="#141a2e" />
-          <stop offset="100%" stopColor="#0b0d18" />
-        </radialGradient>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#141327" />
+          <stop offset="55%" stopColor="#2b2140" />
+          <stop offset="85%" stopColor="#5a3550" />
+          <stop offset="100%" stopColor="#7d4a5c" />
+        </linearGradient>
         <radialGradient id="aura" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#8ff5d0" stopOpacity={0.35 * glowStrength} />
-          <stop offset="100%" stopColor="#8ff5d0" stopOpacity="0" />
+          <stop offset="0%" stopColor="#ffb7d5" stopOpacity={0.12 + stage * 0.04} />
+          <stop offset="100%" stopColor="#ffb7d5" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id="orb" cx="40%" cy="35%" r="60%">
-          <stop offset="0%" stopColor="#ffffff" />
-          <stop offset="40%" stopColor="#c9b6ff" />
-          <stop offset="100%" stopColor="#7a5cff" stopOpacity="0" />
+        <radialGradient id="lantern" cx="50%" cy="45%" r="60%">
+          <stop offset="0%" stopColor="#fff6d6" />
+          <stop offset="45%" stopColor="#ffc36b" />
+          <stop offset="100%" stopColor="#e2683c" />
         </radialGradient>
         <linearGradient id="bark" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#4a3c5c" />
-          <stop offset="50%" stopColor="#7a6690" />
-          <stop offset="100%" stopColor="#3a2f4a" />
+          <stop offset="0%" stopColor="#2a1a22" />
+          <stop offset="45%" stopColor="#5b3a40" />
+          <stop offset="100%" stopColor="#24161d" />
         </linearGradient>
         <filter id="glow" x="-100%" y="-100%" width="300%" height="300%">
-          <feGaussianBlur stdDeviation="2.4" result="b" />
+          <feGaussianBlur stdDeviation="2" result="b" />
           <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
         </filter>
         <filter id="soft" x="-100%" y="-100%" width="300%" height="300%">
-          <feGaussianBlur stdDeviation="5" />
+          <feGaussianBlur stdDeviation="4" />
         </filter>
       </defs>
 
       <rect x="-450" y="-300" width="1200" height="700" fill="url(#sky)" />
       {stars.map((s, i) => <circle key={i} className="star" cx={s.x} cy={s.y} r={s.s} fill="#fff" style={{ animationDelay: `${s.d}s` }} />)}
+      <circle cx={150 + size * 0.36} cy={GROUND_Y + 26 - size * 0.86} r={size * 0.028} fill="#fff4e6" opacity="0.6" filter="url(#glow)" />
 
-      {/* aura behind the crown, stronger as the tree grows */}
-      {stage > 0 && <ellipse cx="150" cy={GROUND_Y - 40 - stage * 18} rx={40 + stage * 18} ry={34 + stage * 16} fill="url(#aura)" />}
+      {stage > 0 && <ellipse cx="150" cy={GROUND_Y - 30 - stage * 14} rx={50 + stage * 22} ry={36 + stage * 16} fill="url(#aura)" />}
 
-      {/* ground */}
-      <ellipse cx="150" cy={GROUND_Y + 60} rx="520" ry="62" fill="#14232a" />
-      <ellipse cx="150" cy={GROUND_Y + 60} rx="520" ry="62" fill="none" stroke="#8ff5d0" strokeOpacity="0.18" strokeWidth="1" />
-      <ellipse cx="150" cy={GROUND_Y + 2} rx={40 + stage * 10} ry="5" fill="#8ff5d0" opacity={0.08 + stage * 0.03} filter="url(#soft)" />
-
-      {/* glowing roots for older trees */}
-      {stage >= 4 && [-1, -0.45, 0.4, 1].map((dir, i) => (
-        <path key={i} d={`M150 ${GROUND_Y} q ${dir * 22} 10 ${dir * (40 + stage * 6)} ${14 + i * 3}`} stroke="#8ff5d0" strokeOpacity={0.35} strokeWidth={1.4} fill="none" filter="url(#glow)" />
-      ))}
+      {/* ground, slowly carpeted with fallen petals */}
+      <ellipse cx="150" cy={GROUND_Y + 60} rx="520" ry="62" fill="#1f1a26" />
+      {leaves > 0 && <ellipse cx="150" cy={GROUND_Y + 3} rx={30 + stage * 22} ry={4 + stage * 1.6} fill="#f48fb1" opacity={0.12 + carpet * 0.35} filter="url(#soft)" />}
 
       {stage === 0 && (
         <g className="seed-pulse">
-          <ellipse cx="150" cy={GROUND_Y - 3} rx="7" ry="5" fill="#ffe38a" filter="url(#glow)" />
-          <path d={`M150 ${GROUND_Y - 7} q 2 -6 6 -7`} stroke="#8ff5d0" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+          <ellipse cx="150" cy={GROUND_Y - 3} rx="7" ry="5" fill="#ffd0e2" filter="url(#glow)" />
+          <path d={`M150 ${GROUND_Y - 7} q 2 -6 6 -7`} stroke="#b9e6c9" strokeWidth="1.5" fill="none" strokeLinecap="round" />
         </g>
       )}
 
-      {/* branches */}
+      {/* roots where the trunk meets the ground */}
+      {stage >= 3 && [-1, -0.5, 0.55, 1].map((dir, i) => (
+        <path key={i} d={`M150 ${GROUND_Y - 2} q ${dir * 6} 2 ${dir * (8 + stage * 2.5)} ${3 + (i % 2)}`} stroke="#3a252d" strokeWidth={2 + stage * 0.5} strokeLinecap="round" fill="none" />
+      ))}
+
+      {canopy.map((c, i) => <circle key={`n${i}`} cx={c.x} cy={c.y} r={c.r} fill={c.c} opacity={0.22 + stage * 0.04} filter="url(#soft)" />)}
+
       {shape.branches.map((b, i) => (
-        <line key={i} x1={b.x1} y1={b.y1} x2={b.x2} y2={b.y2} stroke={stage <= 1 ? '#6fd3a5' : 'url(#bark)'} strokeWidth={b.w} strokeLinecap="round" />
-      ))}
-      {/* faint light running through the wood once the tree starts glowing */}
-      {stage >= 4 && shape.branches.filter((b) => b.depth <= 3).map((b, i) => (
-        <line key={`v${i}`} x1={b.x1} y1={b.y1} x2={b.x2} y2={b.y2} stroke="#8ff5d0" strokeOpacity={0.25} strokeWidth={Math.max(0.6, b.w * 0.12)} strokeLinecap="round" />
+        <path key={i} d={limbPath(b)} fill={stage <= 1 ? '#7fbf8e' : 'url(#bark)'} />
       ))}
 
-      {/* soft foliage light around the branch tips, so a grown tree looks full */}
-      {stage >= 3 && shape.tips.map((t, i) => (
-        <circle key={`c${i}`} cx={t.x} cy={t.y} r={8 + stage * 1.6} fill="#5fe3b0" opacity={0.07 + stage * 0.012} filter="url(#soft)" />
-      ))}
-
-      {/* leaves: one per day of practice */}
-      {leafNodes.map((l, i) => (
-        <path key={i} d={LEAF} className={l.newest ? 'leaf newest' : 'leaf'}
-          transform={`translate(${l.x.toFixed(1)} ${l.y.toFixed(1)}) rotate(${l.angle.toFixed(0)}) scale(${leafScale})`}
-          fill={l.glow ? '#ffe38a' : `hsl(${l.hue.toFixed(0)} 62% ${stage >= 4 ? 62 : 52}%)`}
-          opacity={l.glow ? 1 : 0.88}
-          filter={l.glow || stage >= 5 ? 'url(#glow)' : undefined} />
-      ))}
-
-      {/* spirit orbs: fear ratings coming down */}
-      {orbNodes.map((o, i) => (
-        <g key={i} className="orb" style={{ animationDelay: `${o.d}s` }}>
-          <circle cx={o.x} cy={o.y} r="6" fill="url(#orb)" filter="url(#glow)" />
+      {clusters.map((c, i) => (
+        <g key={i} className={c.newest ? 'bloom newest' : 'bloom'} filter={c.glow ? 'url(#glow)' : undefined}>
+          {c.petals.map((p, k) => <circle key={k} cx={p.x.toFixed(1)} cy={p.y.toFixed(1)} r={p.r.toFixed(2)} fill={p.c} opacity={c.glow ? 1 : 0.92} />)}
         </g>
       ))}
 
-      {Array.from({ length: fireflies }, (_, i) => {
-        const r = seeded(seed + 200 + i)
-        return <circle key={`f${i}`} className="firefly" cx={60 + r() * 180} cy={GROUND_Y - 30 - r() * 170} r={1.2} fill="#fff6b0" style={{ animationDelay: `${(r() * 6).toFixed(1)}s` }} />
-      })}
+      {lanterns.map((l, i) => (
+        <g key={i} className="lantern" style={{ animationDelay: `${l.d}s` }}>
+          <line x1={l.x} y1={l.y - l.drop} x2={l.x} y2={l.y} stroke="#3a252d" strokeWidth="0.5" />
+          <rect x={l.x - 2.6} y={l.y} width="5.2" height="6.4" rx="2.2" fill="url(#lantern)" filter="url(#glow)" />
+        </g>
+      ))}
+
+      {falling.map((p, i) => (
+        <path key={`p${i}`} className="petal" d={PETAL} fill="#fbc4da"
+          style={{ ['--x' as string]: `${p.x}px`, ['--y' as string]: `${p.y}px`, ['--dx' as string]: `${p.dx}px`, ['--fall' as string]: `${GROUND_Y - p.y}px`, ['--rot' as string]: `${p.rot}deg`, animationDelay: `${p.d}s`, animationDuration: `${p.dur}s` }} />
+      ))}
 
       {!compact && leaves === 0 && (
-        <text x="150" y={GROUND_Y + 26 - size * 0.8} textAnchor="middle" fill="#cfd8ff" fontSize={size * 0.055} opacity="0.85">Practise once to grow your first leaf</text>
+        <text x="150" y={GROUND_Y + 26 - size * 0.8} textAnchor="middle" fill="#f3dbe6" fontSize={size * 0.055} opacity="0.85">Practise once for your first blossom</text>
       )}
     </svg>
   )
