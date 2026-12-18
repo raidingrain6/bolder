@@ -33,10 +33,10 @@ export const ACHIEVEMENTS: Achievement[] = [
 
 /** Accent colours unlocked by level: something to enjoy, never something to chase under pressure. */
 export const ACCENTS: { id: string; name: string; light: string; dark: string; level: number }[] = [
-  { id: 'indigo', name: 'Indigo', light: '#5b5bd6', dark: '#8d8dff', level: 1 },
+  { id: 'blossom', name: 'Blossom', light: '#b5385f', dark: '#f08bae', level: 1 },
   { id: 'teal', name: 'Teal', light: '#178a80', dark: '#4fd1c5', level: 1 },
   { id: 'sunrise', name: 'Sunrise', light: '#c9621f', dark: '#f5a66b', level: 3 },
   { id: 'forest', name: 'Forest', light: '#2f7d4f', dark: '#6cc98f', level: 5 },
-  { id: 'rose', name: 'Rose', light: '#c0446a', dark: '#f28ba8', level: 7 },
+  { id: 'plum', name: 'Plum', light: '#7a4b8c', dark: '#c99be0', level: 7 },
   { id: 'gold', name: 'Gold', light: '#a07415', dark: '#e8c15a', level: 9 },
 ]

@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useMemo, useState } from 'react'
 import { sources } from '../content/citations'
 import { Bar, Card, Chip, Icon, Page, RatingSlider, TextField, WhyThisWorks } from '../components/ui'
@@ -16,7 +17,7 @@ export function JournalList() {
       <button className="btn btn-primary" onClick={() => push({ name: 'recordNew' })} data-testid="journal-new"><Icon name="plus" /> New thought record</button>
       {records.length === 0 && (
         <Card className="stack-s" style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: 36 }} aria-hidden>📝</p>
+          <p style={{ fontSize: 36 }} aria-hidden><Glyph e="📝" /></p>
           <p className="bold">No entries yet</p>
           <p className="small muted">Next time a social moment bothers you, write it down here. It takes about five minutes.</p>
         </Card>

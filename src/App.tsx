@@ -36,7 +36,7 @@ function useTheme() {
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
       const accent = ACCENTS.find((a) => a.id === settings.accent) ?? ACCENTS[0]
       document.documentElement.style.setProperty('--accent', dark ? accent.dark : accent.light)
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0e0e13' : '#f4f2ee')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141115' : '#f7f3ef')
     }
     apply()
     media.addEventListener('change', apply)

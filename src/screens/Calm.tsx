@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useEffect, useState } from 'react'
 import { CALM_TOOLS, calmToolById, type CalmTool } from '../content/calmTools'
 import { Card, Icon, Page, RatingSlider } from '../components/ui'
@@ -26,12 +27,12 @@ export function CalmModeScreen() {
 function CalmList() {
   return (
     <>
-      <h2 style={{ fontSize: 26 }}>You’re safe to feel this.</h2>
+      <h2>You’re safe to feel this.</h2>
       <p className="muted">Anxiety is uncomfortable, and it passes. Pick whatever feels right.</p>
       <div className="stack-s">
         {CALM_TOOLS.map((t) => (
           <button key={t.id} className="card card-pressable row" onClick={() => { haptic('tap'); push({ name: 'calmTool', id: t.id }) }}>
-            <span style={{ fontSize: 28, width: 36, textAlign: 'center' }} aria-hidden>{t.icon}</span>
+            <span style={{ fontSize: 28, width: 36, textAlign: 'center' }} aria-hidden><Glyph e={t.icon} /></span>
             <span className="grow">
               <span className="bold" style={{ display: 'block' }}>{t.title}</span>
               <span className="small muted">{t.subtitle}</span>
@@ -41,7 +42,7 @@ function CalmList() {
         ))}
       </div>
       <button className="card card-pressable row" style={{ borderColor: 'rgba(242,139,168,.5)' }} onClick={() => push({ name: 'safety', crisis: true })}>
-        <span style={{ fontSize: 24 }} aria-hidden>☎️</span>
+        <span style={{ fontSize: 24 }} aria-hidden><Glyph e="☎️" /></span>
         <span className="grow"><span className="bold" style={{ display: 'block' }}>If you’re in crisis</span><span className="small muted">Emergency numbers and helplines for your country</span></span>
       </button>
     </>
@@ -80,7 +81,7 @@ export function CalmToolScreen({ id }: { id: string }) {
           {tool.kind === 'breath' && <Breathing tool={tool} />}
           {tool.kind === 'grounding' && <Grounding steps={tool.steps ?? []} />}
           {tool.kind === 'steps' && <GuidedSteps steps={tool.steps ?? []} />}
-          {tool.caution && <p className="small" style={{ color: 'var(--intense)' }}>⚠️ {tool.caution}</p>}
+          {tool.caution && <p className="small" style={{ color: 'var(--intense)' }}><Glyph e="⚠️" /> {tool.caution}</p>}
           <button className="btn btn-primary" onClick={() => (rate ? setStage('after') : finish())}>I’m done</button>
         </>
       )}
@@ -164,12 +165,12 @@ function Grounding({ steps }: { steps: string[] }) {
   const counts = [5, 4, 3, 2, 1]
   const [step, setStep] = useState(0)
   const [taps, setTaps] = useState(0)
-  if (step >= steps.length) return <Card className="stack-s" style={{ textAlign: 'center' }}><p style={{ fontSize: 40 }} aria-hidden>🌿</p><p className="bold">You’re here, in this moment.</p></Card>
+  if (step >= steps.length) return <Card className="stack-s" style={{ textAlign: 'center' }}><p style={{ fontSize: 40 }} aria-hidden><Glyph e="🌿" /></p><p className="bold">You’re here, in this moment.</p></Card>
   const need = counts[step]
   return (
     <Card className="stack" style={{ textAlign: 'center' }}>
       <p className="kicker">Step {step + 1} of {steps.length}</p>
-      <h2 style={{ fontSize: 24 }}>Notice {steps[step]}</h2>
+      <h2>Notice {steps[step]}</h2>
       <p className="small muted">Name each one silently or out loud, then tap.</p>
       <div className="row" style={{ justifyContent: 'center' }} aria-hidden>
         {Array.from({ length: need }).map((_, k) => <span key={k} style={{ width: 14, height: 14, borderRadius: 7, background: k < taps ? 'var(--accent)' : 'var(--surface-2)', border: '1px solid var(--hairline)' }} />)}

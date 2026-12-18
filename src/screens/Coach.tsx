@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useEffect, useRef, useState } from 'react'
 import { Icon, NotTherapyFootnote, Sheet } from '../components/ui'
 import { GREETING, MENU_CHOICES, MODEL_OPTIONS, cloudReply, coachTurn, type CoachContext } from '../lib/coach'
@@ -93,7 +94,7 @@ export function CoachTab() {
         <button className="icon-btn" aria-label="Coach options" onClick={() => setMenu(true)}><Icon name="more" /></button>
       </header>
       <div className="card flat small row" style={{ padding: '10px 14px' }}>
-        <span aria-hidden>{cloud ? '☁️' : '🔒'}</span>
+        <Glyph e={cloud ? '☁️' : '🔒'} />
         <span className="grow muted">
           {cloud ? `${modelName}, through your coach server. Messages are sent off your phone.` : 'On-device coach: private and offline.'} A practice coach, not a therapist.
         </span>

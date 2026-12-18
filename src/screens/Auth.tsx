@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useEffect, useState } from 'react'
 import { Card, Icon, TextField, Toggle } from '../components/ui'
 import {
@@ -26,7 +27,7 @@ export function AuthScreen() {
   return (
     <div className="onboarding">
       <div className="content">
-        <div className="hero-icon" aria-hidden>🌱</div>
+        <div className="hero-icon" aria-hidden><Glyph e="🌱" /></div>
         <h1 style={{ fontSize: 34, textAlign: 'center' }}>{accounts.length ? 'Welcome back' : 'Bolder'}</h1>
         <p className="muted" style={{ textAlign: 'center', fontSize: 18 }}>
           {accounts.length
@@ -39,7 +40,7 @@ export function AuthScreen() {
             {accounts.map((a) => (
               <button key={a.id} className="card card-pressable row" onClick={() => open(a)} data-testid="profile">
                 <span className="avatar" aria-hidden>{a.name.slice(0, 1).toUpperCase()}</span>
-                <span className="grow bold" style={{ fontSize: 17 }}>{a.name}</span>
+                <span className="grow bold" style={{ fontSize: 18 }}>{a.name}</span>
                 {a.pin ? <span aria-label="PIN protected"><Icon name="lock" size={18} /></span> : <Icon name="chevron" size={18} />}
               </button>
             ))}
@@ -47,7 +48,7 @@ export function AuthScreen() {
         ) : (
           <Card className="stack-s">
             {[['🪜', 'A gentle programme that builds up over weeks'], ['🧪', 'Test your fears against what actually happens'], ['📝', 'A thought journal to catch thinking traps'], ['🌿', 'Calm tools for anxious moments']].map(([icon, text]) => (
-              <div key={text} className="row"><span style={{ fontSize: 22 }} aria-hidden>{icon}</span><span>{text}</span></div>
+              <div key={text} className="row"><span className="feature-icon" aria-hidden><Glyph e={icon} size={20} /></span><span>{text}</span></div>
             ))}
           </Card>
         )}
@@ -84,7 +85,7 @@ function CreateProfile({ onBack }: { onBack: () => void }) {
     <div className="onboarding">
       <div className="row-between"><button className="btn btn-ghost" onClick={onBack}>Back</button><span /></div>
       <div className="content">
-        <h1 style={{ fontSize: 28 }}>Create your profile</h1>
+        <h1>Create your profile</h1>
         <p className="muted">Your profile and everything you write stay on this phone. No email, no password, no tracking.</p>
         <Card className="stack">
           <TextField single label="What should we call you?" value={name} onChange={setName} placeholder="First name or a nickname" />

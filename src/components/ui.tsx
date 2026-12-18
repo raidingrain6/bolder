@@ -1,3 +1,4 @@
+import { Glyph } from './Glyph'
 // Component library. Small, accessible building blocks used by every screen.
 
 import { useEffect, useId, useState, type ReactNode } from 'react'
@@ -54,7 +55,7 @@ export function Page({ title, children, onBack, trailing, large = false, classNa
             {large ? <span className="grow" /> : <span className="title-small">{title}</span>}
             {trailing ?? <span style={{ width: 44 }} />}
           </header>
-          {large && <h1 style={{ fontSize: 28 }}>{title}</h1>}
+          {large && <h1>{title}</h1>}
           {children}
         </div>
       </div>
@@ -192,7 +193,7 @@ export function Tag({ children, color }: { children: ReactNode; color?: string }
 export function Stat({ value, label, icon }: { value: ReactNode; label: string; icon?: string }) {
   return (
     <div className="stat">
-      <span className="big-number">{icon && <span aria-hidden style={{ fontSize: 20, marginRight: 6 }}>{icon}</span>}{value}</span>
+      <span className="big-number">{icon && <span aria-hidden style={{ marginRight: 6, color: 'var(--accent)' }}><Glyph e={icon} size={20} /></span>}{value}</span>
       <span className="stat-label">{label}</span>
     </div>
   )
@@ -211,7 +212,7 @@ export function WhyThisWorks({ text, sources, evidence, title = 'Why this works'
 }) {
   return (
     <details className="why">
-      <summary><span>🔬 {title}</span></summary>
+      <summary><span><Glyph e="🔬" /> {title}</span></summary>
       <div className="stack-s" style={{ marginTop: 10 }}>
         {evidence && <div><EvidenceBadge level={evidence} /></div>}
         <p className="small">{text}</p>
@@ -254,7 +255,7 @@ export function Sheet({ open, onClose, children, label }: { open: boolean; onClo
 
 // ---------- Celebration overlay ----------
 
-const BURST = ['✨', '⭐', '🎉', '💫', '✨', '⭐', '🌟', '💫']
+const BURST = ['var(--accent)', 'var(--warm)', 'var(--calm)', 'var(--caution)', 'var(--accent)', 'var(--success)', 'var(--warm)', 'var(--calm)']
 
 export function CelebrationHost() {
   const [item, setItem] = useState<Celebration | null>(null)
@@ -265,10 +266,10 @@ export function CelebrationHost() {
       <div className="celebration-card" onClick={(e) => e.stopPropagation()}>
         {BURST.map((b, i) => {
           const angle = (i / BURST.length) * Math.PI * 2
-          return <span key={i} className="burst" aria-hidden style={{ ['--dx' as string]: `${Math.cos(angle) * 120}px`, ['--dy' as string]: `${Math.sin(angle) * 110}px`, animationDelay: `${i * 30}ms` }}>{b}</span>
+          return <span key={i} className="burst" aria-hidden style={{ ['--dx' as string]: `${Math.cos(angle) * 120}px`, ['--dy' as string]: `${Math.sin(angle) * 110}px`, animationDelay: `${i * 30}ms`, background: b }} />
         })}
-        <div className="celebration-icon" aria-hidden>{item.icon}</div>
-        <h2 style={{ fontSize: 24 }}>{item.title}</h2>
+        <div className="celebration-icon" aria-hidden><Glyph e={item.icon} /></div>
+        <h2>{item.title}</h2>
         <p className="muted">{item.message}</p>
         <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={() => setItem(null)} autoFocus>Nice</button>
       </div>

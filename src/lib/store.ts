@@ -14,7 +14,7 @@ import { autoOpenAccountId, createAccount, dataKey, migrateLegacy, readIndex, re
 
 export function defaultSettings(): Settings {
   return {
-    theme: 'system', accent: 'indigo', haptics: true, reduceCelebrations: false, country: 'auto',
+    theme: 'system', accent: 'blossom', haptics: true, reduceCelebrations: false, country: 'auto',
     coachMode: 'local', cloudConsent: false, coachModel: 'claude-haiku-5-5', ownApiKey: '',
   }
 }
@@ -42,7 +42,8 @@ function load(id: string): AppData {
     return {
       ...base, ...parsed,
       profile: { ...base.profile, ...parsed.profile },
-      settings: { ...base.settings, ...parsed.settings },
+      // The old default accents were retired in the redesign.
+      settings: { ...base.settings, ...parsed.settings, ...(['indigo', 'rose'].includes(parsed.settings?.accent ?? '') ? { accent: 'blossom' } : {}) },
     }
   } catch {
     return emptyData()

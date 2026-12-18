@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useEffect, useRef, useState } from 'react'
 import { CALL_TOPICS, callTopicById } from '../content/callTopics'
 import { Card, Chip, Page, RatingSlider, Sheet, TextField, Toggle } from '../components/ui'
@@ -148,12 +149,12 @@ export function CallsScreen() {
 
       {agreed && stage === 'setup' && (
         <>
-          <h1 style={{ fontSize: 26 }}>Practise with a real person</h1>
+          <h1>Practise with a real person</h1>
           <p className="muted">A short, anonymous voice call with someone else working on the same thing. You both get prompts, so nobody has to think of what to say.</p>
           <div className="call-facts small">
-            <span>🔒 Nicknames only. You’ll be <b>{me.current}</b>.</span>
-            <span>🛰️ Audio goes through a relay, so neither of you sees the other’s IP address.</span>
-            <span>⏺️ Recorded on both phones, deleted after {KEEP_DAYS} days unless reported.</span>
+            <span><Glyph e="🔒" /> Nicknames only. You’ll be <b>{me.current}</b>.</span>
+            <span><Glyph e="🛰️" /> Audio goes through a relay, so neither of you sees the other’s IP address.</span>
+            <span><Glyph e="⏺️" /> Recorded on both phones, deleted after {KEEP_DAYS} days unless reported.</span>
           </div>
 
           <h2 className="section-title">What do you want to practise?</h2>
@@ -161,7 +162,7 @@ export function CallsScreen() {
             {CALL_TOPICS.map((c) => (
               <button key={c.id} className="chip" aria-pressed={topic === c.id} onClick={() => setTopic(c.id)}
                 style={{ justifyContent: 'flex-start', borderRadius: 14, padding: '12px 14px', textAlign: 'left' }}>
-                <span aria-hidden style={{ fontSize: 22 }}>{c.icon}</span>
+                <span aria-hidden style={{ fontSize: 22 }}><Glyph e={c.icon} /></span>
                 <span className="grow">{c.title}<span className="tiny" style={{ display: 'block', fontWeight: 400, opacity: 0.8 }}>{c.summary}</span></span>
               </button>
             ))}
@@ -186,7 +187,7 @@ export function CallsScreen() {
 
       {stage === 'searching' && (
         <div className="stack" style={{ textAlign: 'center', paddingTop: 40 }}>
-          <div className="call-pulse" aria-hidden><span>{t.icon}</span></div>
+          <div className="call-pulse" aria-hidden><span><Glyph e={t.icon} /></span></div>
           <h2>Looking for someone practising {t.title.toLowerCase()}…</h2>
           <p className="muted small" role="status">This can take a minute. While you wait: you don’t have to sound confident. The other person is nervous too.</p>
           <button className="btn btn-secondary" onClick={() => abort.current?.abort()}>Cancel</button>
@@ -195,7 +196,7 @@ export function CallsScreen() {
 
       {stage === 'call' && (
         <div className="stack">
-          <div className="call-banner small" role="note">⏺️ Recording on both phones · deleted after {KEEP_DAYS} days unless reported</div>
+          <div className="call-banner small" role="note"><Glyph e="⏺️" /> Recording on both phones · deleted after {KEEP_DAYS} days unless reported</div>
           <div style={{ textAlign: 'center' }} className="stack-s">
             <div className="call-avatar" aria-hidden>{partner.split(' ').map((w) => w[0]).join('')}</div>
             <h2>{partner}</h2>
@@ -203,7 +204,7 @@ export function CallsScreen() {
           </div>
           <Card className="stack-s">
             <p className="kicker">Try this together · {prompt + 1} of {t.prompts.length}</p>
-            <p style={{ fontSize: 17, lineHeight: 1.45 }}>{t.prompts[prompt]}</p>
+            <p style={{ fontSize: 18, lineHeight: 1.45 }}>{t.prompts[prompt]}</p>
             <button className="btn btn-ghost" onClick={() => setPrompt((prompt + 1) % t.prompts.length)}>Next prompt</button>
           </Card>
           <div className="wrap" style={{ justifyContent: 'center' }}>
@@ -219,7 +220,7 @@ export function CallsScreen() {
 
       {stage === 'after' && (
         <div className="stack">
-          <h1 style={{ fontSize: 26 }}>{seconds >= 30 ? 'You did it.' : 'Call ended'}</h1>
+          <h1>{seconds >= 30 ? 'You did it.' : 'Call ended'}</h1>
           <p className="muted">{ended} {seconds >= 30 ? `You practised for ${mmss}. That counts, however it felt.` : ''}</p>
           <Card><RatingSlider label="How anxious do you feel now?" value={after} onChange={setAfter} low="Calm" high="Extreme" /></Card>
 
@@ -228,7 +229,7 @@ export function CallsScreen() {
               <p className="bold">Stay in touch with {partner}?</p>
               <p className="small muted">Only if you both want to. Type what you’d like to share (a first name, or a social media handle). It’s only shown to them if they offer too.</p>
               {theirShare !== null && offered ? (
-                <p className="small" role="status">🤝 You both agreed. {partner} shared: <b>{theirShare}</b></p>
+                <p className="small" role="status"><Glyph e="🤝" /> You both agreed. {partner} shared: <b>{theirShare}</b></p>
               ) : offered ? (
                 <p className="small" role="status">{declined ? `${partner} chose not to connect, and that’s okay.` : `Offer sent. If ${partner} offers too, you’ll both see each other’s details.`}</p>
               ) : (
@@ -265,7 +266,7 @@ function Guidelines() {
   const [recording, setRecording] = useState(false)
   return (
     <div className="stack">
-      <h1 style={{ fontSize: 26 }}>Before your first call</h1>
+      <h1>Before your first call</h1>
       <Card className="stack-s small">
         <p><b>Be kind.</b> The other person is practising too, and is probably nervous.</p>
         <p><b>Stay anonymous.</b> Don’t ask for or share names, schools, workplaces, addresses or social media during the call. After the call you can both choose to connect.</p>
@@ -315,7 +316,7 @@ export function CallsEntryCard() {
   const calls = useData().peerCalls?.length ?? 0
   return (
     <button className="card card-pressable row" onClick={() => { haptic('tap'); push({ name: 'calls' }) }}>
-      <span className="plan-icon" aria-hidden>🎧</span>
+      <span className="plan-icon" aria-hidden><Glyph e="🎧" /></span>
       <span className="grow">
         <span className="bold" style={{ display: 'block' }}>Practice partner</span>
         <span className="small muted">{calls ? `${calls} call${calls === 1 ? '' : 's'} so far · ` : ''}A short, anonymous call with someone working on the same thing</span>

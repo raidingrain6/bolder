@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useEffect, useState } from 'react'
 import { CallsEntryCard } from './Calls'
 import { LEVELS, MAX_LEVEL, challengesAtLevel } from '../content/ladder'
@@ -75,7 +76,7 @@ function LadderView() {
                 return (
                   <button key={c.id} className="plan-row" onClick={() => push({ name: 'challenge', ref: ladderRef(c.id) })}
                     aria-label={`${c.title}${count ? `, done ${count} times` : ''}`}>
-                    <span aria-hidden style={{ fontSize: 20, width: 28, textAlign: 'center' }}>{DOMAINS[c.domain].icon}</span>
+                    <span aria-hidden style={{ fontSize: 20, width: 28, textAlign: 'center' }}><Glyph e={DOMAINS[c.domain].icon} /></span>
                     <span className="grow">{c.title}{c.mishap && <span className="tiny faint"> · mishap test</span>}</span>
                     {count > 0 ? <Tag color="var(--success)">✓ {count}</Tag> : <Icon name="chevron" size={18} />}
                   </button>
@@ -113,23 +114,23 @@ export function ChallengeScreen({ refId }: { refId: string }) {
     <Page title="Challenge">
       <div className="wrap">
         <Tag>Level {c.level}</Tag>
-        <Tag color="var(--calm)">{DOMAINS[c.domain].icon} {DOMAINS[c.domain].title}</Tag>
+        <Tag color="var(--calm)"><Glyph e={DOMAINS[c.domain].icon} /> {DOMAINS[c.domain].title}</Tag>
         {c.personal && <Tag color="var(--warm)">From your fear ladder</Tag>}
         {c.program && <Tag color="var(--warm)">Programme · stage {c.program.stage} of {c.program.stages}</Tag>}
         {c.mishap && <Tag color="var(--intense)">Mishap test</Tag>}
       </div>
-      <h1 style={{ fontSize: 28 }}>{c.title}</h1>
-      <p style={{ fontSize: 17 }}>{c.detail}</p>
+      <h1>{c.title}</h1>
+      <p style={{ fontSize: 18 }}>{c.detail}</p>
 
       <Card className="tinted stack-s">
-        <p className="bold">💡 Predict first</p>
+        <p className="bold"><Glyph e="💡" /> Predict first</p>
         <p className="small">Before you start, you’ll note what you fear will happen and how sure you are. Afterwards, compare it with what actually happened.</p>
         <p className="small muted">{c.tip}</p>
       </Card>
 
       {c.drop.length > 0 && (
         <Card className="stack-s">
-          <p className="bold">🛡️ Experiment: try dropping</p>
+          <p className="bold"><Glyph e="🛡️" /> Experiment: try dropping</p>
           {c.drop.map((b) => <p key={b} className="small">• {SAFETY_BEHAVIORS[b]}</p>)}
           <p className="tiny faint">Safety behaviours make moments feel safer, but they stop you learning you were okay anyway.</p>
         </Card>
@@ -318,7 +319,7 @@ function FearList() {
       <p className="small muted">List situations you avoid and rate how scary each one feels (0–100). Bolder orders them from easiest to hardest and puts your active one into your daily plan.</p>
       {plan.length === 0 && (
         <Card className="stack-s" style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: 36 }} aria-hidden>🪜</p>
+          <p style={{ fontSize: 36 }} aria-hidden><Glyph e="🪜" /></p>
           <p className="bold">Build your own ladder</p>
           <p className="small muted">Add a few situations you tend to avoid. Start with whatever comes to mind.</p>
         </Card>
@@ -352,7 +353,7 @@ export function FearDetailScreen({ id }: { id: string }) {
   const drop = fear.initialSuds - fear.currentSuds
   return (
     <Page title="My fear ladder" trailing={<button className="btn btn-ghost" onClick={() => push({ name: 'fearEdit', id })}>Edit</button>}>
-      <h1 style={{ fontSize: 26 }}>{fear.title}</h1>
+      <h1>{fear.title}</h1>
       {fear.notes && <p className="muted">{fear.notes}</p>}
       <div className="grid-2">
         <div className="stat"><span className="big-number" style={{ color: distressColor(fear.currentSuds, 100) }}>{fear.currentSuds}</span><span className="stat-label">Fear now (started at {fear.initialSuds})</span></div>
@@ -361,7 +362,7 @@ export function FearDetailScreen({ id }: { id: string }) {
       {drop > 0 && <p className="small" style={{ color: 'var(--success)' }}>Down {drop} points since you started.</p>}
       {shouldSuggestMastery(fear) && (
         <Card className="tinted stack-s">
-          <p className="bold">🏅 Ready to mark this as mastered?</p>
+          <p className="bold"><Glyph e="🏅" /> Ready to mark this as mastered?</p>
           <p className="small">You’ve practised it {fear.timesPracticed} times and it now feels much more manageable. You can still practise it any time.</p>
           <button className="btn btn-primary" onClick={() => saveFear({ ...fear, mastered: true })}>Mark as mastered</button>
         </Card>
@@ -400,7 +401,7 @@ export function FearEditor({ id }: { id?: string }) {
           <span className="label">Type of situation</span>
           <div className="wrap">
             {(Object.keys(DOMAINS) as Domain[]).map((dm) => (
-              <Chip key={dm} selected={domain === dm} onClick={() => setDomain(dm)}>{DOMAINS[dm].icon} {DOMAINS[dm].title}</Chip>
+              <Chip key={dm} selected={domain === dm} onClick={() => setDomain(dm)}><Glyph e={DOMAINS[dm].icon} /> {DOMAINS[dm].title}</Chip>
             ))}
           </div>
         </div>

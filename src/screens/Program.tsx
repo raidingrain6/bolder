@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useState } from 'react'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { PROGRAMS, programById, type Program } from '../content/programs'
@@ -21,7 +22,7 @@ export function ProgramPicker({ compact = false }: { compact?: boolean }) {
       {!compact && <p className="small muted">Pick one thing you’d like to feel more comfortable with. Bolder builds it up gradually over a few weeks, at your pace.</p>}
       {PROGRAMS.map((p) => (
         <button key={p.id} className="card card-pressable row" onClick={() => push({ name: 'programIntro', id: p.id })} data-testid={`program-${p.id}`}>
-          <span style={{ fontSize: 30, width: 40, textAlign: 'center' }} aria-hidden>{p.icon}</span>
+          <span style={{ fontSize: 30, width: 40, textAlign: 'center' }} aria-hidden><Glyph e={p.icon} /></span>
           <span className="grow">
             <span className="bold" style={{ display: 'block' }}>{p.title}</span>
             <span className="small muted">{p.stages.length} stages · usually {p.weeks}</span>
@@ -62,9 +63,9 @@ export function ProgramIntroScreen({ id }: { id: string }) {
 
   return (
     <Page title="Programme">
-      <span style={{ fontSize: 48 }} aria-hidden>{program.icon}</span>
-      <h1 style={{ fontSize: 28 }}>{program.title}</h1>
-      <p className="muted" style={{ fontSize: 17 }}>{program.summary}</p>
+      <span style={{ fontSize: 48 }} aria-hidden><Glyph e={program.icon} /></span>
+      <h1>{program.title}</h1>
+      <p className="muted" style={{ fontSize: 18 }}>{program.summary}</p>
       <div className="wrap"><Tag>{program.stages.length} stages</Tag><Tag color="var(--calm)">Usually {program.weeks}</Tag></div>
       <Card className="stack-s"><span className="kicker">How it works</span><p className="small">{HOW_IT_WORKS}</p></Card>
       {program.note && <Card className="tinted stack-s"><p className="small">{program.note}</p></Card>}
@@ -123,7 +124,7 @@ export function ProgramView() {
     <div className="stack">
       <Card className="stack-s">
         <div className="row">
-          <span style={{ fontSize: 34 }} aria-hidden>{program.icon}</span>
+          <span style={{ fontSize: 34 }} aria-hidden><Glyph e={program.icon} /></span>
           <div className="grow">
             <p className="bold">{program.title}</p>
             <p className="small muted">Stage {s.stageIndex + 1} of {program.stages.length}: {stage.title}</p>
@@ -149,7 +150,7 @@ export function ProgramView() {
 
       {s.warmUp && (
         <button className="card card-pressable row" onClick={() => push({ name: 'challenge', ref: programRef(program.id, s.warmUp!.id) })}>
-          <span className="plan-icon" aria-hidden>🔁</span>
+          <span className="plan-icon" aria-hidden><Glyph e="🔁" /></span>
           <span className="grow"><span className="tiny faint" style={{ display: 'block' }}>WARM-UP</span><span className="bold">{s.warmUp.title}</span></span>
           <Icon name="chevron" size={18} />
         </button>
@@ -168,7 +169,7 @@ export function ProgramView() {
         ))}
         {lesson && (
           <button className="card card-pressable row flat" onClick={() => push({ name: 'lesson', id: lesson.id })}>
-            <span aria-hidden style={{ fontSize: 22 }}>{lesson.icon}</span>
+            <span aria-hidden style={{ fontSize: 22 }}><Glyph e={lesson.icon} /></span>
             <span className="grow small">Stage reading: <b>{lesson.title}</b></span>
             <Icon name="chevron" size={18} />
           </button>
@@ -215,7 +216,7 @@ function CheckinChart({ program, checkins }: { program: Program; checkins: { dat
           <CartesianGrid stroke="var(--hairline)" vertical={false} />
           <XAxis dataKey="date" stroke="var(--text-3)" fontSize={11} tickLine={false} axisLine={false} />
           <YAxis domain={[0, 100]} stroke="var(--text-3)" fontSize={11} tickLine={false} axisLine={false} />
-          <Tooltip contentStyle={{ background: 'var(--surface-solid)', border: '1px solid var(--hairline)', borderRadius: 12, fontSize: 13 }} />
+          <Tooltip contentStyle={{ background: 'var(--surface-solid)', border: '1px solid var(--hairline)', borderRadius: 12, fontSize: 14 }} />
           <Line type="monotone" dataKey="Fear" stroke="var(--accent)" strokeWidth={2.5} dot={{ r: 3 }} />
         </LineChart>
       </ResponsiveContainer>
@@ -230,7 +231,7 @@ function FinishedView({ program }: { program: Program }) {
   return (
     <div className="stack">
       <Card className="stack-s" style={{ textAlign: 'center' }}>
-        <span style={{ fontSize: 44 }} aria-hidden>🏁</span>
+        <span style={{ fontSize: 44 }} aria-hidden><Glyph e="🏁" /></span>
         <p className="bold" style={{ fontSize: 18 }}>You finished “{program.title}”</p>
         <p className="small muted">{change > 0 ? `Your fear rating went from ${c[0].suds} to ${c[c.length - 1].suds}.` : 'Finishing is an achievement in itself, whatever the numbers say.'} Keep using these skills now and then; practice is what keeps progress going.</p>
       </Card>
@@ -252,7 +253,7 @@ export function TodayProgramCard() {
   if (!state || !program || state.finishedAt) {
     return (
       <button className="card card-pressable row" onClick={() => push({ name: 'programs' })} data-testid="today-programs">
-        <span style={{ fontSize: 28 }} aria-hidden>🧭</span>
+        <span style={{ fontSize: 28 }} aria-hidden><Glyph e="🧭" /></span>
         <span className="grow">
           <span className="bold" style={{ display: 'block' }}>{state?.finishedAt ? 'Pick your next programme' : 'Work on one thing over a few weeks'}</span>
           <span className="small muted">Guided programmes build up gradually, at your pace.</span>
@@ -265,7 +266,7 @@ export function TodayProgramCard() {
   return (
     <Card className="stack-s">
       <div className="row-between">
-        <span className="kicker">{program.icon} Your programme</span>
+        <span className="kicker"><Glyph e={program.icon} /> Your programme</span>
         <span className="tiny faint">Stage {s.stageIndex + 1} of {program.stages.length}</span>
       </div>
       <p className="bold">{program.title}</p>

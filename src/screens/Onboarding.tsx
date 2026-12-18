@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useState } from 'react'
 import { Card, Chip, RatingSlider, TextField, Toggle } from '../components/ui'
 import { haptic } from '../lib/haptics'
@@ -80,7 +81,7 @@ export function Onboarding() {
       <div className="content" key={id}>
         {id === 'how' && (
           <>
-            <div className="hero-icon" aria-hidden>🧪</div>
+            <div className="hero-icon" aria-hidden><Glyph e="🧪" /></div>
             <h1>How it works</h1>
             <p className="muted">Social anxiety is kept going by avoidance, by predicting the worst, and by “safety behaviours” that stop us learning we were okay.</p>
             <Card className="stack">
@@ -94,7 +95,7 @@ export function Onboarding() {
 
         {id === 'honest' && (
           <>
-            <div className="hero-icon" aria-hidden>🤝</div>
+            <div className="hero-icon" aria-hidden><Glyph e="🤝" /></div>
             <h1>An honest promise</h1>
             <Card className="stack">
               <p><b>Bolder is a self-help tool, not therapy.</b> It can’t diagnose anything, and no app can promise that anxiety will disappear.</p>
@@ -120,7 +121,7 @@ export function Onboarding() {
               {(Object.keys(GOALS) as Goal[]).map((g) => (
                 <button key={g} className="chip" style={{ justifyContent: 'flex-start', minHeight: 52, borderRadius: 16 }}
                   aria-pressed={goals.includes(g)} onClick={() => { haptic('select'); setGoals(toggle(goals, g)) }}>
-                  <span aria-hidden>{GOALS[g].icon}</span> {GOALS[g].title}
+                  <span aria-hidden><Glyph e={GOALS[g].icon} /></span> {GOALS[g].title}
                 </button>
               ))}
             </div>
@@ -161,7 +162,7 @@ export function Onboarding() {
                 return (
                   <button key={p.id} className="chip" aria-pressed={programId === p.id} onClick={() => setProgramId(programId === p.id ? null : p.id)}
                     style={{ justifyContent: 'flex-start', borderRadius: 14, padding: '12px 14px', textAlign: 'left' }}>
-                    <span aria-hidden style={{ fontSize: 22 }}>{p.icon}</span>
+                    <span aria-hidden style={{ fontSize: 22 }}><Glyph e={p.icon} /></span>
                     <span className="grow">{p.title}<span className="tiny" style={{ display: 'block', fontWeight: 400, opacity: 0.8 }}>{p.stages.length} stages · usually {p.weeks}{suggested ? ' · fits your goals' : ''}</span></span>
                   </button>
                 )
@@ -195,12 +196,16 @@ export function Onboarding() {
 
         {id === 'ready' && (
           <>
-            <div className="hero-icon" aria-hidden>🚀</div>
+            <div className="hero-icon" aria-hidden><Glyph e="🚀" /></div>
             <h1 style={{ textAlign: 'center' }}>You’re ready{name.trim() ? `, ${name.trim()}` : ''}</h1>
             <p className="muted" style={{ textAlign: 'center' }}>Your first plan is small on purpose. Expect it to feel a little uncomfortable, and do it anyway. That’s the whole method.</p>
             <Card className="stack-s">
               <p className="bold">Each day you’ll get</p>
-              <p className="small">💡 a two-minute lesson · 🪜 one challenge · 📖 a reflection · 🧘 a confidence exercise · 💬 a conversation prompt</p>
+              <ul className="icon-list small">
+                {([['💡', 'A two-minute lesson'], ['🪜', 'One challenge'], ['📖', 'A reflection'], ['🧘', 'A confidence exercise'], ['💬', 'A conversation prompt']] as const).map(([e, text]) => (
+                  <li key={text}><Glyph e={e} /> {text}</li>
+                ))}
+              </ul>
             </Card>
             <p className="small faint" style={{ textAlign: 'center' }}>Everything stays on your phone. No account needed.</p>
           </>

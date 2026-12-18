@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useState } from 'react'
 import { ACCENTS } from '../content/achievements'
 import { ALL_SOURCES, formatCitation } from '../content/citations'
@@ -89,7 +90,7 @@ export function SettingsScreen() {
             <div className="wrap">
               {(Object.keys(GOALS) as Goal[]).map((g) => (
                 <Chip key={g} selected={profile.goals.includes(g)} onClick={() => updateProfile({ goals: profile.goals.includes(g) ? profile.goals.filter((x) => x !== g) : [...profile.goals, g] })}>
-                  {GOALS[g].icon} {GOALS[g].title}
+                  <Glyph e={GOALS[g].icon} /> {GOALS[g].title}
                 </Chip>
               ))}
             </div>
@@ -113,7 +114,7 @@ export function SettingsScreen() {
                 <label htmlFor="rtime">Time</label>
                 <input id="rtime" type="time" className="input" value={profile.reminderTime} onChange={(e) => { updateProfile({ reminderTime: e.target.value }); scheduleReminderCheck() }} />
               </div>
-              <button className="btn btn-secondary" onClick={() => downloadCalendarReminder(profile.reminderTime)}>📅 Add a daily reminder to my calendar</button>
+              <button className="btn btn-secondary" onClick={() => downloadCalendarReminder(profile.reminderTime)}><Glyph e="📅" /> Add a daily reminder to my calendar</button>
               <p className="tiny faint">
                 Web apps can only notify you while the app is open or in the background{notifState === 'denied' ? ', and notifications are blocked in your browser settings' : ''}.
                 The calendar reminder works every day, even when Bolder is closed.
@@ -141,7 +142,7 @@ export function SettingsScreen() {
         <h2 className="section-title">AI coach</h2>
         <Card className="stack">
           <Segmented label="Coach mode" value={settings.coachMode} onChange={(coachMode) => updateSettings({ coachMode })}
-            options={[{ value: 'local', label: '🔒 On-device' }, { value: 'cloud', label: '☁️ Claude AI' }]} />
+            options={[{ value: 'local', label: 'On-device' }, { value: 'cloud', label: 'Claude AI' }]} />
           {settings.coachMode === 'local' ? (
             <p className="small muted">The on-device coach is private and works offline. It uses carefully written CBT-based responses rather than an AI model, so it’s simpler, but nothing leaves your phone.</p>
           ) : (
@@ -157,7 +158,7 @@ export function SettingsScreen() {
               {!settings.cloudConsent && <p className="tiny" style={{ color: 'var(--intense)' }}>Until you agree, the on-device coach answers.</p>}
 
               <details className="why">
-                <summary><span>⚙️ Advanced</span></summary>
+                <summary><span><Glyph e="⚙️" /> Advanced</span></summary>
                 <div className="stack" style={{ marginTop: 12 }}>
                   <div className="field">
                     <span className="label">Model</span>
@@ -191,8 +192,8 @@ export function SettingsScreen() {
       <section className="stack-s">
         <h2 className="section-title">Safety & science</h2>
         <Card className="stack-s">
-          <button className="btn btn-secondary" onClick={() => push({ name: 'safety' })}>❤️ Get help & crisis lines</button>
-          <button className="btn btn-secondary" onClick={() => push({ name: 'science' })}>🔬 The science behind Bolder</button>
+          <button className="btn btn-secondary" onClick={() => push({ name: 'safety' })}><Glyph e="❤️" /> Get help & crisis lines</button>
+          <button className="btn btn-secondary" onClick={() => push({ name: 'science' })}><Glyph e="🔬" /> The science behind Bolder</button>
         </Card>
       </section>
 
@@ -222,7 +223,7 @@ function LineRow({ line }: { line: HelpLine }) {
         <span className="bold" style={{ display: 'block' }}>{line.name}{line.display && !line.name.includes(line.display) ? `: ${line.display}` : ''}</span>
         <span className="small muted">{line.detail}</span>
       </span>
-      {href && <span aria-hidden>{line.phone ? '📞' : '↗'}</span>}
+      {href && <Glyph e={line.phone ? '📞' : '↗'} />}
     </>
   )
   return href
@@ -237,7 +238,7 @@ export function SafetyScreen({ crisis }: { crisis?: boolean }) {
     <Page title="Get help">
       {crisis && (
         <Card className="stack-s" style={{ borderColor: 'var(--intense)', borderWidth: 2 }}>
-          <p className="bold" style={{ color: 'var(--intense)' }}>⚠️ If you’re in immediate danger</p>
+          <p className="bold" style={{ color: 'var(--intense)' }}><Glyph e="⚠️" /> If you’re in immediate danger</p>
           <p>Call emergency services now, or go to the nearest hospital emergency department.</p>
         </Card>
       )}

@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useState } from 'react'
 import { TOPICS, topicById } from '../content/conversation'
 import { CATEGORY_TITLES, LESSONS, lessonById, type LessonCategory } from '../content/lessons'
@@ -25,7 +26,7 @@ export function LearnTab() {
               <h2 className="section-title">{CATEGORY_TITLES[cat]}</h2>
               {LESSONS.filter((l) => l.category === cat).map((l) => (
                 <button key={l.id} className="card card-pressable row" onClick={() => push({ name: 'lesson', id: l.id })}>
-                  <span className="plan-icon" aria-hidden>{l.icon}</span>
+                  <span className="plan-icon" aria-hidden><Glyph e={l.icon} /></span>
                   <span className="grow">
                     <span className="bold" style={{ display: 'block' }}>{l.title}</span>
                     <span className="small muted">{l.minutes} min · {l.subtitle}</span>
@@ -42,7 +43,7 @@ export function LearnTab() {
           <div className="grid-2">
             {TOPICS.map((t) => (
               <button key={t.id} className="card card-pressable stack-s" onClick={() => push({ name: 'topic', id: t.id })}>
-                <span style={{ fontSize: 28 }} aria-hidden>{t.icon}</span>
+                <span style={{ fontSize: 28 }} aria-hidden><Glyph e={t.icon} /></span>
                 <span className="bold">{t.title}</span>
                 <span className="tiny muted">{t.summary}</span>
               </button>
@@ -62,8 +63,8 @@ export function LessonScreen({ id }: { id: string }) {
   return (
     <Page title={CATEGORY_TITLES[lesson.category]}>
       <div className="wrap"><Tag>{lesson.minutes} min read</Tag><EvidenceBadge level={lesson.evidence} /></div>
-      <h1 style={{ fontSize: 28 }}><span aria-hidden>{lesson.icon}</span> {lesson.title}</h1>
-      <p className="muted" style={{ fontSize: 17 }}>{lesson.subtitle}</p>
+      <h1><span aria-hidden><Glyph e={lesson.icon} /></span> {lesson.title}</h1>
+      <p className="muted" style={{ fontSize: 18 }}>{lesson.subtitle}</p>
       <div className="lesson-body stack">
         {lesson.sections.map((s) => (
           <section key={s.heading}><h3>{s.heading}</h3><p>{s.body}</p></section>
@@ -84,8 +85,8 @@ export function TopicScreen({ id }: { id: string }) {
   if (!t) return <Page title="Topic"><p className="muted">Not found.</p></Page>
   return (
     <Page title="Conversation trainer">
-      <h1 style={{ fontSize: 28 }}><span aria-hidden>{t.icon}</span> {t.title}</h1>
-      <p className="muted" style={{ fontSize: 17 }}>{t.summary}</p>
+      <h1><span aria-hidden><Glyph e={t.icon} /></span> {t.title}</h1>
+      <p className="muted" style={{ fontSize: 18 }}>{t.summary}</p>
       <div className="stack-s">
         <h2 className="section-title">Tips</h2>
         {t.tips.map((tip) => (

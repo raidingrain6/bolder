@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import { useState } from 'react'
 import { lessonById } from '../content/lessons'
 import { CONVERSATION_PROMPTS, EXERCISES, REFLECTIONS, promptById, type Prompt } from '../content/prompts'
@@ -69,8 +70,8 @@ export function TodayTab() {
           <span className="stack-s" style={{ alignItems: 'flex-start' }}>
             <span className="bold">{TREE_STAGES[tree.stage].name} · {tree.leaves} {tree.leaves === 1 ? 'blossom' : 'blossoms'}</span>
             <span className="wrap">
-              <Tag color="var(--warm)">{stats.currentStreak > 0 ? `🔥 ${stats.currentStreak}-day streak` : '🌱 Day one'}</Tag>
-              <Tag>⭐ Level {stats.level} · {stats.xp} XP</Tag>
+              <Tag color="var(--warm)"><Glyph e={stats.currentStreak > 0 ? '🔥' : '🌱'} /> {stats.currentStreak > 0 ? `${stats.currentStreak}-day streak` : 'Day one'}</Tag>
+              <Tag><Glyph e="⭐" /> Level {stats.level} · {stats.xp} XP</Tag>
             </span>
           </span>
           <span className="small" style={{ color: '#fbc4da', whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: 2 }}>Progress <Icon name="chevron" size={14} /></span>
@@ -87,7 +88,7 @@ export function TodayTab() {
           <button key={r.item} className="plan-row" onClick={r.onOpen}
             data-testid={`plan-${r.item}`}
             aria-label={`${r.kicker}: ${r.title}${plan.done[r.item] ? ', done' : ''}`}>
-            <span className="plan-icon" style={{ ['--icon-bg' as string]: r.bg }} aria-hidden>{r.icon}</span>
+            <span className="plan-icon" style={{ ['--icon-bg' as string]: r.bg }} aria-hidden><Glyph e={r.icon} /></span>
             <span className="grow">
               <span className="kicker" style={{ display: 'block' }}>{r.kicker}</span>
               <span className="bold" style={{ display: 'block' }}>{r.title}</span>
@@ -106,7 +107,7 @@ export function TodayTab() {
         {missions.map((m) => (
           <div key={m.id} className="stack-s">
             <div className="row-between small">
-              <span><span aria-hidden>{m.icon}</span> {m.title}</span>
+              <span><span aria-hidden><Glyph e={m.icon} /></span> {m.title}</span>
               <span className="bold">{m.progress}/{m.target}{m.progress >= m.target ? ' ✓' : ''}</span>
             </div>
             <Bar value={m.progress / m.target} color={m.progress >= m.target ? 'var(--success)' : undefined} />
@@ -121,8 +122,8 @@ export function TodayTab() {
         {sheet && (
           <>
             <span className="kicker">{sheet.item === 'reflection' ? 'Reflection' : sheet.item === 'exercise' ? 'Confidence exercise' : 'Conversation prompt'}</span>
-            <h2 style={{ fontSize: 24 }}>{sheet.prompt.title}</h2>
-            <p style={{ fontSize: 17 }}>{sheet.prompt.body}</p>
+            <h2>{sheet.prompt.title}</h2>
+            <p style={{ fontSize: 18 }}>{sheet.prompt.body}</p>
             <div className="row" style={{ flexWrap: 'wrap' }}>
               <EvidenceBadge level={sheet.prompt.evidence} />
               {sheet.prompt.basis && <span className="tiny faint">{sheet.prompt.basis}</span>}

@@ -1,3 +1,4 @@
+import { Glyph } from '../components/Glyph'
 import {
   Area, Bar as RBar, BarChart, CartesianGrid, ComposedChart, Line, LineChart, Pie, PieChart, ReferenceLine, ResponsiveContainer,
   Tooltip, XAxis, YAxis, Cell,
@@ -16,7 +17,7 @@ import { OUTCOMES, type Outcome } from '../lib/types'
 import { addDays, formatDate, startOfWeek } from '../lib/util'
 
 const axis = { stroke: 'var(--text-3)', fontSize: 11, tickLine: false, axisLine: false } as const
-const tooltipStyle = { background: 'var(--surface-solid)', border: '1px solid var(--hairline)', borderRadius: 12, fontSize: 13, color: 'var(--text)' }
+const tooltipStyle = { background: 'var(--surface-solid)', border: '1px solid var(--hairline)', borderRadius: 12, fontSize: 14, color: 'var(--text)' }
 
 export function ProgressScreen() {
   const data = useData()
@@ -62,7 +63,7 @@ export function ProgressScreen() {
 
       {logs.length === 0 ? (
         <Card className="stack-s" style={{ textAlign: 'center' }}>
-          <p style={{ fontSize: 36 }} aria-hidden>📈</p>
+          <p style={{ fontSize: 36 }} aria-hidden><Glyph e="📈" /></p>
           <p className="bold">Your charts will appear here</p>
           <p className="small muted">Log your first challenge to start seeing how your anxiety before and after changes over time.</p>
         </Card>
@@ -148,7 +149,7 @@ export function ProgressScreen() {
         <div className="row" style={{ justifyContent: 'space-between' }}>
           {MILESTONE_TIERS.map((t) => (
             <div key={t} className="stack-s" style={{ alignItems: 'center' }}>
-              <span style={{ fontSize: 26, opacity: month >= t ? 1 : 0.3 }} aria-hidden>{month >= t ? '🏅' : '⚪'}</span>
+              <span style={{ fontSize: 26, opacity: month >= t ? 1 : 0.3 }} aria-hidden><Glyph e={month >= t ? '🏅' : '⚪'} /></span>
               <span className="tiny">{t}</span>
             </div>
           ))}
@@ -156,7 +157,7 @@ export function ProgressScreen() {
       </Card>
 
       <button className="card card-pressable row" onClick={() => push({ name: 'achievements' })}>
-        <span style={{ fontSize: 28 }} aria-hidden>🏆</span>
+        <span style={{ fontSize: 28 }} aria-hidden><Glyph e="🏆" /></span>
         <span className="grow"><span className="bold" style={{ display: 'block' }}>Achievements & colours</span><span className="small muted">{Object.keys(data.achievements).length} of {ACHIEVEMENTS.length} earned</span></span>
         <Icon name="chevron" size={18} />
       </button>
@@ -175,7 +176,7 @@ function TreeCard() {
         <div className="row-between">
           <div>
             <p className="kicker">Stage {tree.stage + 1} of {TREE_STAGES.length}</p>
-            <h2 style={{ fontSize: 22 }}>{stage.name}</h2>
+            <h2>{stage.name}</h2>
           </div>
           <span className="small muted" style={{ textAlign: 'right' }}>{stage.blurb}</span>
         </div>
@@ -195,11 +196,11 @@ function TreeCard() {
         <details className="why">
           <summary><span>How your tree grows</span></summary>
           <div className="stack-s small" style={{ marginTop: 8 }}>
-            <p>🌸 <b>A blossom</b> for every day you practise anything: a challenge, a lesson, the journal or Calm.</p>
-            <p>✨ <b>Blossoms glow</b> on days your anxiety came down during a challenge, or the thing you feared didn’t happen.</p>
-            <p>🏮 <b>Lanterns</b> appear as your fear ratings fall: one for every {SUDS_PER_ORB} points, and one for each fear you master.</p>
-            <p>🌳 <b>New stages</b> need steady practice and gradually braver steps, so the tree can’t be rushed.</p>
-            <p>💤 <b>It never wilts.</b> Skipping days costs nothing. The tree just waits.</p>
+            <p><Glyph e="🌸" /> <b>A blossom</b> for every day you practise anything: a challenge, a lesson, the journal or Calm.</p>
+            <p><Glyph e="✨" /> <b>Blossoms glow</b> on days your anxiety came down during a challenge, or the thing you feared didn’t happen.</p>
+            <p><Glyph e="🏮" /> <b>Lanterns</b> appear as your fear ratings fall: one for every {SUDS_PER_ORB} points, and one for each fear you master.</p>
+            <p><Glyph e="🌳" /> <b>New stages</b> need steady practice and gradually braver steps, so the tree can’t be rushed.</p>
+            <p><Glyph e="💤" /> <b>It never wilts.</b> Skipping days costs nothing. The tree just waits.</p>
           </div>
         </details>
       </div>
@@ -218,7 +219,7 @@ export function AchievementsScreen() {
           const earned = data.achievements[a.id]
           return (
             <Card key={a.id} className="stack-s" style={{ opacity: earned ? 1 : 0.5, textAlign: 'center' }} aria-label={`${a.title}${earned ? ', earned' : ', not yet earned'}`}>
-              <span style={{ fontSize: 34, filter: earned ? undefined : 'grayscale(1)' }} aria-hidden>{a.icon}</span>
+              <span style={{ fontSize: 34, filter: earned ? undefined : 'grayscale(1)' }} aria-hidden><Glyph e={a.icon} /></span>
               <span className="bold">{a.title}</span>
               <span className="tiny muted">{a.detail}</span>
               {earned && <span className="tiny" style={{ color: 'var(--success)' }}>{formatDate(earned)}</span>}
