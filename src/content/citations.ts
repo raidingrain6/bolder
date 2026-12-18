@@ -23,6 +23,7 @@ export const SOURCES = {
   hope2010: c('hope2010', 'Hope, D. A., Heimberg, R. G., & Turk, C. L.', 2010, 'Managing Social Anxiety: A Cognitive-Behavioral Therapy Approach (2nd ed.)', 'Oxford University Press'),
   kessler2005: c('kessler2005', 'Kessler, R. C., et al.', 2005, 'Lifetime prevalence and age-of-onset distributions of DSM-IV disorders in the National Comorbidity Survey Replication', 'Archives of General Psychiatry, 62(6), 593–602'),
   stein2008: c('stein2008', 'Stein, M. B., & Stein, D. J.', 2008, 'Social anxiety disorder', 'The Lancet, 371(9618), 1115–1125'),
+  wolpe1969: c('wolpe1969', 'Wolpe, J.', 1969, 'The Practice of Behavior Therapy', 'Pergamon Press'),
   craske2014: c('craske2014', 'Craske, M. G., Treanor, M., Conway, C. C., Zbozinek, T., & Vervliet, B.', 2014, 'Maximizing exposure therapy: An inhibitory learning approach', 'Behaviour Research and Therapy, 58, 10–23'),
   wells1995: c('wells1995', 'Wells, A., et al.', 1995, 'Social phobia: The role of in-situation safety behaviors in maintaining anxiety and negative beliefs', 'Behavior Therapy, 26(1), 153–161'),
   mcmanus2008: c('mcmanus2008', 'McManus, F., Sacadura, C., & Clark, D. M.', 2008, 'Why social anxiety persists: An experimental investigation of the role of safety behaviours as a maintaining factor', 'Journal of Behavior Therapy and Experimental Psychiatry, 39(2), 147–161'),

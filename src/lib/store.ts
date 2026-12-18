@@ -202,19 +202,22 @@ export function deleteRecord(id: string): void {
   update((d) => { d.records = d.records.filter((r) => r.id !== id) })
 }
 
-export function saveFear(fear: Partial<Fear> & { title: string }): void {
+export function saveFear(fear: Partial<Fear> & { title: string }): string {
+  let savedId = fear.id ?? ''
   update((d) => {
     const existing = fear.id ? d.fears.find((f) => f.id === fear.id) : undefined
     if (existing) Object.assign(existing, fear)
     else {
       const suds = fear.currentSuds ?? fear.initialSuds ?? 50
+      savedId = uid()
       d.fears.push({
-        id: uid(), createdAt: new Date().toISOString(), notes: '', domain: 'conversation', timesPracticed: 0, mastered: false,
-        ...fear, initialSuds: fear.initialSuds ?? suds, currentSuds: suds,
+        createdAt: new Date().toISOString(), notes: '', domain: 'conversation', timesPracticed: 0, mastered: false,
+        ...fear, id: savedId, initialSuds: fear.initialSuds ?? suds, currentSuds: suds,
       })
     }
   })
   refresh()
+  return savedId
 }
 
 export function deleteFear(id: string): void {
