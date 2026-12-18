@@ -167,7 +167,7 @@ function LineRow({ line }: { line: HelpLine }) {
   const inner = (
     <>
       <span className="grow">
-        <span className="bold" style={{ display: 'block' }}>{line.name}{line.display ? `: ${line.display}` : ''}</span>
+        <span className="bold" style={{ display: 'block' }}>{line.name}{line.display && !line.name.includes(line.display) ? `: ${line.display}` : ''}</span>
         <span className="small muted">{line.detail}</span>
       </span>
       {href && <span aria-hidden>{line.phone ? '📞' : '↗'}</span>}

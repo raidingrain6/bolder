@@ -134,8 +134,9 @@ export function helpFor(setting: string): CountryHelp {
 }
 
 export function crisisMessage(country: CountryHelp): string {
-  const emergency = country.emergency.map((e) => (e.display ? `${e.name}: ${e.display}` : e.name)).join(', ')
-  const support = country.support.filter((s) => s.display).map((s) => `${s.name}: ${s.display}`).join(', ')
+  const label = (l: HelpLine) => (!l.display || l.name.includes(l.display) ? l.name : `${l.name}: ${l.display}`)
+  const emergency = country.emergency.map(label).join(', ')
+  const support = country.support.filter((s) => s.display).map(label).join(', ')
   return [
     'I’m really glad you told me. What you’re describing sounds serious, and you deserve support from a real person right now. This app can’t keep you safe on its own.',
     `If you might act on these thoughts or you’re in danger, call emergency services now (${emergency}).`,

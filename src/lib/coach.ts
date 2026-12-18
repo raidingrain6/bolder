@@ -11,7 +11,7 @@ import { DISTORTIONS, type CoachModel, type Distortion } from './types'
 // ---------------------------------------------------------------------------
 
 const PATTERNS: Record<Distortion, string[]> = {
-  mindReading: ['they think', 'they thought', 'he thinks', 'she thinks', 'everyone thinks', 'they must think', 'probably thinks', 'probably thought', 'they could tell', 'judging me', "think i'm", "thinks i'm", 'thought i was', 'they noticed', 'everyone noticed'],
+  mindReading: ['they think', 'they thought', 'he thinks', 'she thinks', 'everyone thinks', 'they must think', 'probably thinks', 'probably thought', 'they could tell', 'judging me', "think i'm", "thinks i'm", 'thought i was', 'they noticed', 'everyone noticed', 'will think', "'ll think", 'gonna think', 'going to think', 'think i am', 'thinks i am', 'think im ', "'ll judge", 'will judge', 'will notice', "'ll notice", 'can tell i'],
   fortuneTelling: ['it will go', "it's going to go", "i'll mess", 'i will mess', "i'm going to embarrass", "they'll laugh", 'they will laugh', "won't like me", 'will reject', 'going to fail', "i'll freeze", "i'll blank", "it'll be awful", 'it will be awful', "i'm going to say something stupid"],
   catastrophizing: ['disaster', 'ruined', 'humiliat', 'the worst', 'never recover', 'end of the world', 'unbearable', "can't handle", 'cant handle', "can't cope", 'terrible'],
   allOrNothing: ['complete failure', 'total failure', 'totally', 'perfect', 'completely', 'nothing went right', 'ruined everything'],
