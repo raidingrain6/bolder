@@ -358,3 +358,12 @@ button.tree-card { cursor: pointer; }
   .tree-scene * { animation: none !important; }
   .tree-scene .petal { display: none; }
 }
+
+/* Practice partner calls */
+.call-facts { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); }
+.call-banner { padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--intense) 14%, transparent); text-align: center; }
+.call-avatar { width: 96px; height: 96px; margin: 8px auto 0; border-radius: 50%; display: grid; place-items: center; font-size: 34px; font-weight: 700; background: var(--accent-soft); color: var(--accent); }
+.call-pulse { width: 120px; height: 120px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center; font-size: 44px; background: var(--accent-soft); animation: callPulse 2s ease-in-out infinite; }
+@keyframes callPulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent) } 50% { box-shadow: 0 0 0 18px transparent } }
+@media (prefers-reduced-motion: reduce) { .call-pulse { animation: none; } }
+.link-btn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }

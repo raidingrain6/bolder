@@ -24,6 +24,18 @@ Many people with social anxiety never get treatment, and in Pakistan therapists 
 | **Progress** | Charts for anxiety before/peak/after, predictions vs reality, challenges per week, confidence vs baseline. | |
 | **Gentle gamification** | XP for effort (partial attempts count), levels, 19 achievements, streaks that survive a 1-day gap, weekly missions, monthly milestones, unlockable colours. Nothing is taken away for missing a day. | Ryan & Deci (autonomy); avoids loss-framing |
 
+## Practice partner calls
+
+Two people working on the same thing (phone calls, small talk, saying no…) get a short anonymous voice call with role-play prompts.
+
+- **18+ only**, with guidelines and recording consent before the first call.
+- **Anonymous:** random nicknames; audio goes through a TURN relay (`iceTransportPolicy: 'relay'`), so neither phone sees the other's IP address. Optional voice changer (deeper/higher).
+- **Recorded on both phones** (IndexedDB), never uploaded, deleted after 7 days. A report emails a summary to `VITE_REPORT_EMAIL`.
+- **Connect afterwards** only if both people offer; until then nothing personal is exchanged.
+- Signalling uses PeerJS's free public server; matching uses numbered rooms per topic, so there's no Bolder server holding call data.
+
+Setup: create a free app at metered.ca, then set `METERED_APP` and `METERED_API_KEY` (server only) and `VITE_REPORT_EMAIL`. Without the relay, calls stay switched off (dev builds can test on one computer without it).
+
 ## Safety
 
 - “Not therapy” statements in onboarding, the coach, footers and the Help screen.

@@ -198,6 +198,18 @@ export interface Settings {
   cloudConsent: boolean
   coachModel: CoachModel
   ownApiKey: string // advanced, optional; stored only on this device
+  /** Confirmed 18 or over and agreed to the call guidelines. */
+  callsAgreed?: string
+}
+
+export interface PeerCallLog {
+  id: string
+  date: string
+  topic: string
+  seconds: number
+  before?: number // anxiety 0–10
+  after?: number
+  reported?: boolean
 }
 
 /** The guided programme someone is following (one at a time). */
@@ -222,6 +234,8 @@ export interface AppData {
   coach: CoachMessage[]
   lessonsRead: Record<string, string>
   calm: CalmSession[]
+  /** Practice calls with another Bolder user. Only a summary: recordings live in IndexedDB, for 7 days. */
+  peerCalls?: PeerCallLog[]
   achievements: Record<string, string>
   settings: Settings
   program?: ProgramState

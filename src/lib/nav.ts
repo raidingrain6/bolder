@@ -16,6 +16,7 @@ export type Screen =
   | { name: 'topic'; id: string }
   | { name: 'calm' }
   | { name: 'progress' }
+  | { name: 'calls' }
   | { name: 'calmTool'; id: string }
   | { name: 'settings' }
   | { name: 'safety'; crisis?: boolean }

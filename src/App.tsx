@@ -9,6 +9,8 @@ import { AuthScreen } from './screens/Auth'
 import { ProgramIntroScreen, ProgramsScreen } from './screens/Program'
 import { CalmModeScreen, CalmTab, CalmToolScreen } from './screens/Calm'
 import { CoachTab } from './screens/Coach'
+import { CallsScreen } from './screens/Calls'
+import { purgeOldRecordings } from './lib/calls/recordings'
 import { JournalRecordScreen, ThoughtRecordEditor } from './screens/Journal'
 import { LearnTab, LessonScreen, TopicScreen } from './screens/Learn'
 import { Onboarding } from './screens/Onboarding'
@@ -59,6 +61,7 @@ function renderScreen(s: Screen) {
     case 'science': return <ScienceScreen />
     case 'achievements': return <AchievementsScreen />
     case 'progress': return <ProgressScreen />
+    case 'calls': return <CallsScreen />
     case 'programs': return <ProgramsScreen />
     case 'programIntro': return <ProgramIntroScreen id={s.id} />
   }
@@ -69,6 +72,9 @@ export default function App() {
   const data = useData()
   const { tab, stack } = useNav()
   const accountId = useAccountId()
+
+  // Call recordings are kept for 7 days at most.
+  useEffect(() => { purgeOldRecordings().catch(() => {}) }, [])
 
   // Each profile starts on its own Today screen.
   useEffect(() => { resetNav() }, [accountId])

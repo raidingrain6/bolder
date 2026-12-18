@@ -279,6 +279,7 @@ export function practiceDays(d: AppData): Date[] {
     ...d.records.map((r) => new Date(r.date)),
     ...Object.values(d.lessonsRead).map((iso) => new Date(iso)),
     ...d.calm.map((c) => new Date(c.date)),
+    ...(d.peerCalls ?? []).map((c) => new Date(c.date)),
     ...Object.values(d.plans).filter((p) => planDoneCount(p) > 0).map((p) => keyToDate(p.dayKey)),
   ]
 }

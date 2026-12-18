@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CallsEntryCard } from './Calls'
 import { LEVELS, MAX_LEVEL, challengesAtLevel } from '../content/ladder'
 import { sources } from '../content/citations'
 import {
@@ -26,6 +27,7 @@ export function PracticeTab() {
         <h1>Practice</h1>
       </header>
       <p className="muted tab-intro">Things to try in real life, one small step at a time.</p>
+      <CallsEntryCard />
       <Segmented label="Practice sections" value={segment} onChange={setSegment}
         options={[{ value: 'programme', label: 'Programme' }, { value: 'ladder', label: 'Ladder' }, { value: 'fears', label: 'Fears' }, { value: 'journal', label: 'Journal' }]} />
       {segment === 'programme' && <ProgramView />}

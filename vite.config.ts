@@ -8,6 +8,18 @@ function devApi(): Plugin {
   return {
     name: 'bolder-dev-api',
     configureServer(server) {
+      server.middlewares.use('/api/turn', async (_req, res) => {
+        try {
+          const mod = await server.ssrLoadModule('/api/turn.ts')
+          const response: Response = await mod.GET()
+          res.statusCode = response.status
+          response.headers.forEach((v, k) => res.setHeader(k, v))
+          res.end(await response.text())
+        } catch (e) {
+          res.statusCode = 500
+          res.end(JSON.stringify({ error: String(e) }))
+        }
+      })
       server.middlewares.use('/api/coach', async (req, res) => {
         try {
           const mod = await server.ssrLoadModule('/api/coach.ts')
@@ -40,6 +52,7 @@ export default defineConfig(({ mode }) => {
   // Make ANTHROPIC_API_KEY from .env.local available to the dev API (never to the browser bundle).
   const env = loadEnv(mode, process.cwd(), '')
   if (env.ANTHROPIC_API_KEY) process.env.ANTHROPIC_API_KEY = env.ANTHROPIC_API_KEY
+  for (const k of ['METERED_APP', 'METERED_API_KEY']) if (env[k]) process.env[k] = env[k]
 
   return {
     plugins: [

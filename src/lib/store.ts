@@ -8,7 +8,7 @@ import {
   computeStats, emptyDone, exposureXP, generatePlan, ladderRef, levelTitle, planComplete,
   planInputFor, programStepFor, unlockedLevel, type Stats,
 } from './engines'
-import type { AppData, CalmSession, CoachMessage, ExposureLog, Fear, PlanItem, Profile, Settings, ThoughtRecord } from './types'
+import type { AppData, CalmSession, CoachMessage, ExposureLog, Fear, PeerCallLog, PlanItem, Profile, Settings, ThoughtRecord } from './types'
 import { addDays, dayKey, uid } from './util'
 import { autoOpenAccountId, createAccount, dataKey, migrateLegacy, readIndex, removeAccount, setSession } from './accounts'
 
@@ -342,6 +342,13 @@ export function markLessonRead(id: string): void {
 export function logCalm(session: Omit<CalmSession, 'id' | 'date'>): void {
   update((d) => { d.calm.push({ ...session, id: uid(), date: new Date().toISOString() }) })
   refresh()
+}
+
+export function logPeerCall(c: Omit<PeerCallLog, 'id' | 'date'>): string {
+  const id = uid()
+  update((d) => { d.peerCalls = [...(d.peerCalls ?? []), { ...c, id, date: new Date().toISOString() }] })
+  refresh()
+  return id
 }
 
 export function addCoachMessage(m: Omit<CoachMessage, 'id' | 'date'>): void {
