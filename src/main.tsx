@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+import { PublicPrivacyPage } from './screens/Privacy.tsx'
 import './index.css'
 
 // While developing, never let an installed copy of the app (a service worker from an earlier build)
@@ -16,6 +17,6 @@ if (import.meta.env.DEV && 'serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    {location.pathname.replace(/\/$/, '') === '/privacy' ? <PublicPrivacyPage /> : <App />}
   </StrictMode>,
 )

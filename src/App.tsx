@@ -13,7 +13,8 @@ import { CallsScreen } from './screens/Calls'
 import { syncRecordings } from './lib/calls/recordings'
 import { cloudEnabled } from './lib/cloud/client'
 import { startCloud, useCloudState } from './lib/cloud/account'
-import { CloudAuthScreen, NewPasswordScreen } from './screens/CloudAuth'
+import { CloudAuthScreen, NewPasswordScreen, SaveAccountScreen } from './screens/CloudAuth'
+import { RewardLayer } from './components/Particles'
 import { PrivacyScreen } from './screens/Privacy'
 import { JournalRecordScreen, ThoughtRecordEditor } from './screens/Journal'
 import { LearnTab, LessonScreen, TopicScreen } from './screens/Learn'
@@ -40,7 +41,7 @@ function useTheme() {
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
       const accent = ACCENTS.find((a) => a.id === settings.accent) ?? ACCENTS[0]
       document.documentElement.style.setProperty('--accent', dark ? accent.dark : accent.light)
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141115' : '#f7f3ef')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0f0a0f' : '#f8efee')
     }
     apply()
     media.addEventListener('change', apply)
@@ -72,6 +73,7 @@ function renderScreen(s: Screen) {
     case 'privacy': return <PrivacyScreen />
     case 'programs': return <ProgramsScreen />
     case 'programIntro': return <ProgramIntroScreen id={s.id} />
+    case 'saveAccount': return <SaveAccountScreen />
   }
 }
 
@@ -134,6 +136,7 @@ export default function App() {
         </nav>
       )}
       {stack.map((s, i) => <div key={i} style={{ display: i === stack.length - 1 ? 'block' : 'none' }}>{renderScreen(s)}</div>)}
+      <RewardLayer />
       <CelebrationHost />
       <ToastHost />
     </div>

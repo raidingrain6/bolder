@@ -1,15 +1,19 @@
 import { Glyph } from '../components/Glyph'
 import { useState } from 'react'
-import { Card, Chip, RatingSlider, TextField, Toggle } from '../components/ui'
+import { Card, Chip, Icon, RatingSlider, TextField, Toggle } from '../components/ui'
+import { ParticleHero } from '../components/Particles'
 import { haptic } from '../lib/haptics'
 import { push } from '../lib/nav'
 import { requestNotificationPermission, scheduleReminderCheck } from '../lib/reminders'
 import { PROGRAMS } from '../content/programs'
 import { focusDomains } from '../lib/engines'
-import { ensureTodayPlan, getData, refresh, saveFear, startProgram, update } from '../lib/store'
+import { currentAccountId, ensureTodayPlan, getData, refresh, saveFear, startProgram, update } from '../lib/store'
+import { getAccount, renameAccount } from '../lib/accounts'
+import { cloudEnabled } from '../lib/cloud/client'
+import { GoogleButton } from './CloudAuth'
 import { GOALS, type Domain, type Goal } from '../lib/types'
 
-const PAGES = ['how', 'honest', 'goals', 'baseline', 'fears', 'program', 'habit', 'ready'] as const
+const PAGES = ['how', 'goals', 'baseline', 'fears', 'program', 'habit', 'ready'] as const
 
 const FEAR_TEMPLATES: { title: string; domain: Domain; suds: number }[] = [
   { title: 'Making phone calls', domain: 'assertiveness', suds: 40 },
@@ -37,13 +41,16 @@ export function Onboarding() {
   const [struggling, setStruggling] = useState(false)
   const [programId, setProgramId] = useState<string | null>(null)
   const [programSuds, setProgramSuds] = useState(60)
+  const [error, setError] = useState('')
 
   const id = PAGES[page]
+  const accountId = currentAccountId()
+  const guest = cloudEnabled && !!accountId && !getAccount(accountId)?.cloud && !getAccount(accountId)?.demo
   const canContinue = id !== 'goals' || goals.length > 0
   // Optional pages say “Skip” until something is chosen, so it’s clear nothing is required.
-  const skippable = (id === 'fears' && fears.length === 0) || (id === 'program' && !programId) || (id === 'habit' && !anchor.trim() && !reminders)
+  const skippable = (id === 'fears' && fears.length === 0) || (id === 'program' && !programId) || (id === 'habit' && !anchor.trim() && !reminders && !name.trim())
   const next = () => { haptic('tap'); setPage((p) => Math.min(p + 1, PAGES.length - 1)); window.scrollTo({ top: 0 }) }
-  const back = () => setPage((p) => Math.max(p - 1, 0))
+  const back = () => { haptic('tap'); setPage((p) => Math.max(p - 1, 0)) }
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
   async function finish() {
@@ -57,6 +64,7 @@ export function Onboarding() {
         createdAt: new Date().toISOString(),
       }
     })
+    if (accountId && name.trim()) renameAccount(accountId, name)
     for (const title of fears) {
       const t = FEAR_TEMPLATES.find((f) => f.title === title)!
       saveFear({ title: t.title, domain: t.domain, initialSuds: t.suds, currentSuds: t.suds })
@@ -69,40 +77,32 @@ export function Onboarding() {
   }
 
   return (
-    <div className="onboarding">
+    <div className="onboarding onboarding-flow">
       <div className="row-between">
-        {page > 0 ? <button className="btn-ghost btn" onClick={back}>Back</button> : <span />}
-        <div className="dots" aria-label={`Step ${page + 1} of ${PAGES.length}`}>
-          {PAGES.map((p, i) => <span key={p} className={i === page ? 'on' : ''} />)}
+        {page > 0 ? <button className="icon-btn" onClick={back} aria-label="Back"><Icon name="back" /></button> : <span style={{ width: 44 }} />}
+        <div className="progress-steps" role="progressbar" aria-label="Setup progress" aria-valuemin={1} aria-valuemax={PAGES.length} aria-valuenow={page + 1}>
+          {PAGES.map((p, i) => <span key={p} className={i < page ? 'done' : i === page ? 'on' : ''} />)}
         </div>
-        <span style={{ width: 60 }} />
+        <span style={{ width: 44 }} />
       </div>
 
       <div className="content" key={id}>
         {id === 'how' && (
           <>
-            <div className="hero-icon" aria-hidden><Glyph e="🧪" /></div>
-            <h1>How it works</h1>
-            <p className="muted">Social anxiety is kept going by avoidance, by predicting the worst, and by “safety behaviours” that stop us learning we were okay.</p>
-            <Card className="stack">
-              <div><p className="bold">1. Predict</p><p className="muted small">Before each challenge, write what you fear will happen.</p></div>
-              <div><p className="bold">2. Do it, gently</p><p className="muted small">Start small. Each step is sized for you, and you can always make it smaller.</p></div>
-              <div><p className="bold">3. Compare</p><p className="muted small">Afterwards, record what really happened. The gap between fear and reality is where confidence grows.</p></div>
-            </Card>
-            <p className="small faint">Based on graded exposure and cognitive therapy for social anxiety (Clark &amp; Wells, 1995; Craske et al., 2014).</p>
-          </>
-        )}
-
-        {id === 'honest' && (
-          <>
-            <div className="hero-icon" aria-hidden><Glyph e="🤝" /></div>
-            <h1>An honest promise</h1>
-            <Card className="stack">
-              <p><b>Bolder is a self-help tool, not therapy.</b> It can’t diagnose anything, and no app can promise that anxiety will disappear.</p>
-              <p className="muted">What we can say: many people find that regular, gradual practice makes anxiety less intense and less in charge of their choices. Progress is rarely a straight line, and that’s normal.</p>
-            </Card>
-            <Card className="stack">
-              <Toggle label="I’m struggling a lot right now" detail="Optional. Private: only you can see this." checked={struggling} onChange={setStruggling} />
+            <p className="kicker-soft">How Bolder works</p>
+            <h1 className="display">Confidence grows when you <em>test your fears</em>, gently.</h1>
+            <div className="steps">
+              {[
+                ['Predict', 'Before a small challenge, write down what you fear will happen.'],
+                ['Do it', 'Start small. Every step is sized for you, and you can always make it smaller.'],
+                ['Compare', 'Afterwards, note what really happened. The gap between fear and reality is where confidence grows.'],
+              ].map(([t, d], i) => (
+                <div key={t} className="step-row"><span className="step-num">{i + 1}</span><span><b>{t}</b><span className="small muted" style={{ display: 'block' }}>{d}</span></span></div>
+              ))}
+            </div>
+            <Card className="stack-s">
+              <p className="small"><b>Self-help, not therapy.</b> Bolder can’t diagnose anything, and no app can promise anxiety will disappear. Many people find regular, gradual practice makes it less intense and less in charge of their choices.</p>
+              <Toggle label="I’m struggling a lot right now" detail="Optional and private." checked={struggling} onChange={setStruggling} />
               {struggling && (
                 <div className="stack-s">
                   <p className="small">Thank you for sharing. Bolder can still help, and talking to a professional could help a lot too. Effective treatment for social anxiety exists.</p>
@@ -110,18 +110,20 @@ export function Onboarding() {
                 </div>
               )}
             </Card>
+            <p className="tiny faint">Based on graded exposure and cognitive therapy for social anxiety (Clark &amp; Wells, 1995; Craske et al., 2014).</p>
           </>
         )}
 
         {id === 'goals' && (
           <>
-            <h1>What would you like to feel more confident about?</h1>
+            <p className="kicker-soft">About you</p>
+            <h1 className="display">What would you like to feel <em>more at ease</em> with?</h1>
             <p className="muted">Pick any that fit. This shapes your challenges.</p>
-            <div className="stack-s">
+            <div className="choice-grid">
               {(Object.keys(GOALS) as Goal[]).map((g) => (
-                <button key={g} className="chip" style={{ justifyContent: 'flex-start', minHeight: 52, borderRadius: 16 }}
-                  aria-pressed={goals.includes(g)} onClick={() => { haptic('select'); setGoals(toggle(goals, g)) }}>
-                  <span aria-hidden><Glyph e={GOALS[g].icon} /></span> {GOALS[g].title}
+                <button key={g} className="choice" aria-pressed={goals.includes(g)} onClick={() => { haptic('select'); setGoals((list) => toggle(list, g)) }}>
+                  <span className="choice-icon" aria-hidden><Glyph e={GOALS[g].icon} /></span>
+                  <span>{GOALS[g].title}</span>
                 </button>
               ))}
             </div>
@@ -130,23 +132,25 @@ export function Onboarding() {
 
         {id === 'baseline' && (
           <>
-            <h1>Where are you starting from?</h1>
-            <p className="muted">There are no right answers. This is just so you can see how things change over time.</p>
+            <p className="kicker-soft">Starting point</p>
+            <h1 className="display">Where are you <em>starting</em> from?</h1>
+            <p className="muted">No right answers. This is just so you can see how things change over time.</p>
             <Card className="stack">
               <RatingSlider label="Social anxiety on a typical day" value={anxiety} onChange={setAnxiety} low="None" high="Extreme" />
               <RatingSlider label="Social confidence" value={confidence} onChange={setConfidence} low="Very low" high="Very high" colored={false} />
             </Card>
-            <p className="small faint">These are simple self-ratings, not a clinical test.</p>
+            <p className="tiny faint">Simple self-ratings, not a clinical test.</p>
           </>
         )}
 
         {id === 'fears' && (
           <>
-            <h1>Anything you tend to avoid?</h1>
-            <p className="muted">Pick a few to start your personal fear ladder. Bolder orders them from easiest to hardest and builds a plan. You can edit them later. Optional.</p>
+            <p className="kicker-soft">Your ladder</p>
+            <h1 className="display">Anything you tend to <em>avoid</em>?</h1>
+            <p className="muted">Pick a few. Bolder orders them from easiest to hardest and builds your plan. You can edit them later.</p>
             <div className="wrap">
               {FEAR_TEMPLATES.map((f) => (
-                <Chip key={f.title} selected={fears.includes(f.title)} onClick={() => setFears(toggle(fears, f.title))}>{f.title}</Chip>
+                <Chip key={f.title} selected={fears.includes(f.title)} onClick={() => setFears((list) => toggle(list, f.title))}>{f.title}</Chip>
               ))}
             </div>
           </>
@@ -154,16 +158,16 @@ export function Onboarding() {
 
         {id === 'program' && (
           <>
-            <h1>Want a guided programme?</h1>
-            <p className="muted">Pick one thing to work on. Bolder builds it up gradually over a few weeks, at your pace, and skipping days never costs you anything. Optional: you can start one later.</p>
+            <p className="kicker-soft">Optional</p>
+            <h1 className="display">Want a <em>guided</em> programme?</h1>
+            <p className="muted">Pick one thing to work on. It builds up over a few weeks at your pace, and skipping days never costs you anything.</p>
             <div className="stack-s">
               {PROGRAMS.map((p) => {
                 const suggested = p.domain && focusDomains(goals).has(p.domain)
                 return (
-                  <button key={p.id} className="chip" aria-pressed={programId === p.id} onClick={() => setProgramId(programId === p.id ? null : p.id)}
-                    style={{ justifyContent: 'flex-start', borderRadius: 14, padding: '12px 14px', textAlign: 'left' }}>
-                    <span className="icon-tile" aria-hidden><Glyph e={p.icon} /></span>
-                    <span className="grow">{p.title}<span className="tiny" style={{ display: 'block', fontWeight: 400, opacity: 0.8 }}>{p.stages.length} stages · usually {p.weeks}{suggested ? ' · fits your goals' : ''}</span></span>
+                  <button key={p.id} className="choice choice-wide" aria-pressed={programId === p.id} onClick={() => { haptic('select'); setProgramId(programId === p.id ? null : p.id) }}>
+                    <span className="choice-icon" aria-hidden><Glyph e={p.icon} /></span>
+                    <span className="grow">{p.title}<span className="tiny" style={{ display: 'block', fontWeight: 500, opacity: 0.75 }}>{p.stages.length} stages · usually {p.weeks}{suggested ? ' · fits your goals' : ''}</span></span>
                   </button>
                 )
               })}
@@ -178,10 +182,11 @@ export function Onboarding() {
 
         {id === 'habit' && (
           <>
-            <h1>Make it a habit</h1>
+            <p className="kicker-soft">Make it stick</p>
+            <h1 className="display">When will you <em>practise</em>?</h1>
             <p className="muted">People who plan <i>when</i> and <i>where</i> are much more likely to follow through (Gollwitzer &amp; Sheeran, 2006).</p>
             <Card className="stack">
-              <TextField single label="What should we call you?" value={name} onChange={setName} placeholder="Your first name (optional)" />
+              <TextField single label="What should we call you?" value={name} onChange={setName} placeholder="First name or nickname (optional)" />
               <TextField single label="When will you practise?" hint="Link it to something you already do every day." value={anchor} onChange={setAnchor} placeholder="After I have lunch" />
               <Toggle label="Gentle daily reminder" detail="Never guilt-tripping. Turn off any time." checked={reminders} onChange={setReminders} />
               {reminders && (
@@ -196,8 +201,8 @@ export function Onboarding() {
 
         {id === 'ready' && (
           <>
-            <div className="hero-icon" aria-hidden><Glyph e="🚀" /></div>
-            <h1 style={{ textAlign: 'center' }}>You’re ready{name.trim() ? `, ${name.trim()}` : ''}</h1>
+            <div className="ready-hero" aria-hidden><ParticleHero shape="blossom" y={0.5} /></div>
+            <h1 className="display" style={{ textAlign: 'center' }}>You’re ready{name.trim() ? `, ${name.trim()}` : ''}.</h1>
             <p className="muted" style={{ textAlign: 'center' }}>Your first plan is small on purpose. Expect it to feel a little uncomfortable, and do it anyway. That’s the whole method.</p>
             <Card className="stack-s">
               <p className="bold">Each day you’ll get</p>
@@ -207,14 +212,24 @@ export function Onboarding() {
                 ))}
               </ul>
             </Card>
-            <p className="small faint" style={{ textAlign: 'center' }}>Private: only you can see what you write. No ads, no tracking.</p>
           </>
         )}
       </div>
 
-      {id === 'ready'
-        ? <button className="btn btn-primary" onClick={finish}>Start my first day</button>
-        : <button className={`btn ${skippable ? 'btn-secondary' : 'btn-primary'}`} onClick={next} disabled={!canContinue}>{skippable ? 'Skip for now' : 'Continue'}</button>}
+      {id === 'ready' ? (
+        <div className="stack-s">
+          <button className="btn btn-primary" onClick={finish} data-testid="finish-onboarding">Start my first day</button>
+          {guest && (
+            <>
+              <GoogleButton importFrom={accountId ?? undefined} before={finish} onError={setError} label="Start and back up with Google" />
+              {error && <p className="small" role="alert" style={{ color: 'var(--intense)' }}>{error}</p>}
+              <p className="tiny faint" style={{ textAlign: 'center' }}>No account needed. You can back up later in Settings.</p>
+            </>
+          )}
+        </div>
+      ) : (
+        <button className={`btn ${skippable ? 'btn-glass' : 'btn-primary'}`} onClick={next} disabled={!canContinue}>{skippable ? 'Skip for now' : 'Continue'}</button>
+      )}
     </div>
   )
 }

@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a0c">
+<title>Bolder: two design directions</title>
+<meta name="claude:search" content="Two interactive phone mock-ups comparing design directions for a social-confidence self-help app called Bolder. Each phone has a welcome screen whose wordmark and flying birds are made of glowing particles that scatter under your finger or mouse and reform, a goals picker and a daily step card with a particle reward burst. One direction is warm plum with rose petals, the other pure black with a sunrise gradient.">
+
+<style>
+@font-face { font-family: Erode; src: url(fonts/erode-500.woff2) format('woff2'); font-weight: 500; font-display: block; }
+@font-face { font-family: Erode; src: url(fonts/erode-600.woff2) format('woff2'); font-weight: 600; font-display: block; }
+@font-face { font-family: Satoshi; src: url(fonts/satoshi-400.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Satoshi; src: url(fonts/satoshi-500.woff2) format('woff2'); font-weight: 500; font-display: swap; }
+@font-face { font-family: Satoshi; src: url(fonts/satoshi-700.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+
+:root { color-scheme: dark; --ease: cubic-bezier(.2,.8,.2,1); --spring: cubic-bezier(.34,1.56,.64,1); }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #0b0a0c; color: #eee; font-family: Satoshi, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { min-height: 100vh; overflow-x: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* ---------- page around the phones (desktop) ---------- */
+.page-head { text-align: center; padding: 28px 20px 8px; }
+.page-head h1 { font-family: Erode; font-weight: 500; font-size: 26px; letter-spacing: -.01em; }
+.page-head p { color: #8d868b; font-size: 14px; margin-top: 6px; }
+.switch { display: none; }
+.stage { display: flex; justify-content: center; gap: 64px; padding: 20px 24px 40px; }
+.col { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.col-label { text-align: center; }
+.col-label b { font-family: Erode; font-weight: 600; font-size: 20px; }
+.col-label span { display: block; color: #8d868b; font-size: 13px; margin-top: 2px; max-width: 360px; }
+.frame { width: calc(390px * var(--s, 1)); height: calc(844px * var(--s, 1)); }
+.phone {
+  width: 390px; height: 844px; border-radius: 56px; position: relative; overflow: hidden; isolation: isolate;
+  transform: scale(var(--s, 1)); transform-origin: top left;
+  box-shadow: 0 0 0 11px #1b191c, 0 0 0 12px #3a363b, 0 50px 90px -20px rgba(0,0,0,.8);
+  user-select: none; -webkit-user-select: none;
+}
+.island { position: absolute; top: 11px; left: 50%; width: 120px; height: 34px; margin-left: -60px; border-radius: 20px; background: #000; z-index: 30; }
+.statusbar { position: absolute; top: 0; left: 0; right: 0; height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 6px 34px 0 40px; font-weight: 700; font-size: 15px; z-index: 29; pointer-events: none; }
+.statusbar i { display: inline-block; width: 26px; height: 12px; border: 1.5px solid currentColor; border-radius: 4px; opacity: .9; position: relative; }
+.statusbar i::after { content: ''; position: absolute; inset: 1.5px 5px 1.5px 1.5px; background: currentColor; border-radius: 1.5px; }
+
+@media (max-width: 900px) {
+  .page-head, .col-label { display: none; }
+  .stage { padding: 0; gap: 0; }
+  .col { display: none; }
+  .col.on { display: flex; }
+  .frame { width: 100vw; height: 100svh; }
+  .phone { width: 100vw; height: 100svh; border-radius: 0; box-shadow: none; transform: none; }
+  .island, .statusbar { display: none; }
+  .switch { display: flex; position: fixed; z-index: 100; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+    background: rgba(30,28,32,.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,.1); border-radius: 99px; padding: 3px; gap: 2px; }
+  .switch button { padding: 7px 14px; border-radius: 99px; font-size: 13px; font-weight: 500; color: #bbb; }
+  .switch button.on { background: #fff; color: #111; }
+}
+
+/* ---------- inside a phone ---------- */
+canvas.fx { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+.scr { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; padding: 70px 24px 34px;
+  opacity: 0; visibility: hidden; transform: translateY(18px); transition: opacity .55s var(--ease), transform .7s var(--ease), visibility 0s .7s; }
+.scr.on { opacity: 1; visibility: visible; transform: none; transition: opacity .6s var(--ease) .12s, transform .8s var(--ease) .12s, visibility 0s; }
+.scr.welcome { touch-action: none; }
+.grow { flex: 1; }
+@media (max-width: 900px) { .scr { padding-top: max(64px, calc(env(safe-area-inset-top) + 52px)); padding-bottom: max(24px, env(safe-area-inset-bottom)); } }
+
+.btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px; border-radius: 99px; font-weight: 700; font-size: 16px;
+  transition: transform .35s var(--spring), background .25s, opacity .25s; }
+.btn:active { transform: scale(.96); }
+.links { display: flex; justify-content: center; gap: 18px; font-size: 14px; margin-top: 14px; }
+.links button { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.fine { font-size: 12px; text-align: center; margin-top: 16px; line-height: 1.45; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.back { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; margin-left: -8px; }
+.dots { display: flex; gap: 6px; margin: 18px 0 20px; }
+.dots i { height: 4px; border-radius: 4px; width: 18px; opacity: .25; background: currentColor; transition: width .5s var(--spring), opacity .3s; }
+.dots i.on { width: 34px; opacity: 1; }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+.chip { padding: 12px 16px; border-radius: 99px; font-size: 15px; font-weight: 500; transition: transform .45s var(--spring), background .25s, color .25s, border-color .25s; }
+.chip:active { transform: scale(.94); }
+.chip.sel { transform: scale(1.04); }
+.chip.sel:active { transform: scale(.98); }
+.toast { position: absolute; left: 20px; right: 20px; bottom: 104px; z-index: 40; padding: 14px 16px; border-radius: 18px; font-size: 14px; line-height: 1.4;
+  opacity: 0; transform: translateY(14px) scale(.97); transition: opacity .35s var(--ease), transform .5s var(--spring); pointer-events: none; }
+.toast.on { opacity: 1; transform: none; }
+
+/* Today */
+.today-top { display: flex; justify-content: space-between; align-items: flex-end; }
+.xp { display: flex; align-items: center; gap: 6px; padding: 8px 12px 8px 9px; border-radius: 99px; font-weight: 700; font-size: 14px; transition: transform .45s var(--spring); }
+.xp.pop { transform: scale(1.16); }
+.xp svg { width: 18px; height: 18px; }
+.card { border-radius: 26px; padding: 20px; margin-top: 18px; }
+.meta { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.step-title { font-family: Erode; font-weight: 500; font-size: 27px; line-height: 1.12; margin: 10px 0 16px; letter-spacing: -.01em; }
+.predict { font-size: 14px; display: flex; justify-content: space-between; margin-bottom: 10px; }
+.predict b { font-variant-numeric: tabular-nums; }
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; touch-action: pan-y; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: var(--track); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 6px; background: var(--track); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; margin-top: -10px; background: var(--thumb); box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--thumb); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.two .btn { height: 50px; font-size: 15px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.tile { border-radius: 22px; padding: 16px; min-height: 96px; display: flex; flex-direction: column; justify-content: space-between; text-align: left; transition: transform .4s var(--spring); }
+.tile:active { transform: scale(.96); }
+.tile b { font-size: 15px; }
+.tile span { font-size: 13px; }
+.tabbar[hidden] { display: none; }
+.tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 88px; z-index: 3; display: flex; justify-content: space-around; align-items: flex-start; padding-top: 12px; }
+.tabbar div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; width: 64px; }
+.tabbar svg { width: 24px; height: 24px; }
+.done-note { font-size: 14px; margin-top: 14px; display: none; }
+.card.done .two { display: none; }
+.card.done .done-note { display: block; }
+
+/* ---------- Direction A: Dusk ---------- */
+.a { background: radial-gradient(120% 62% at 50% 112%, #5a2440 0%, #26141f 42%, #0f0a0f 100%); color: #f7eef2; --muted: #b9a7b0; --track: rgba(255,255,255,.12); --thumb: #ffb3cb; }
+.a .muted { color: var(--muted); }
+.a .kicker { font-size: 14px; color: var(--muted); }
+.a h1 { font-family: Erode; font-weight: 500; font-size: 35px; line-height: 1.08; letter-spacing: -.015em; margin: 8px 0 24px; }
+.a h1 em, .a h2 em { font-style: normal; color: #ffb3cb; }
+.a h2 { font-family: Erode; font-weight: 500; font-size: 31px; line-height: 1.1; letter-spacing: -.01em; }
+.a .btn.primary { background: linear-gradient(180deg, #ffb7cd, #f48cae); color: #2a0f1c; box-shadow: 0 10px 30px -8px rgba(244,140,174,.55), inset 0 1px 0 rgba(255,255,255,.5); }
+.a .btn.ghost { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.12); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.a .fine, .a .links { color: var(--muted); }
+.a .chip { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); }
+.a .chip.sel { background: #ffb3cb; color: #2a0f1c; border-color: #ffb3cb; }
+.a .card, .a .tile { background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
+.a .meta { color: #ffb3cb; }
+.a .xp { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); }
+.a .toast { background: rgba(40,22,32,.9); border: 1px solid rgba(255,179,203,.25); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.a .tabbar { background: linear-gradient(transparent, rgba(15,10,15,.9) 30%); color: var(--muted); }
+.a .tabbar .on { color: #ffb3cb; }
+
+/* ---------- Direction B: Ink ---------- */
+.b { background: #000; color: #fff; --muted: #8b8b8b; --track: #262626; --thumb: #fff; --sun: linear-gradient(90deg, #8b6cff, #d15cf0 30%, #ff5f9e 55%, #ff8a55 78%, #ffc04d); }
+.b .muted { color: var(--muted); }
+.b .kicker { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.b h1 { font-family: Erode; font-weight: 600; font-size: 46px; line-height: .98; letter-spacing: -.03em; margin: 12px 0 26px; }
+.b h1 .ghost { color: #2e2e2e; }
+.b h1 em, .b h2 em { font-style: normal; background: var(--sun); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.b h2 { font-family: Erode; font-weight: 600; font-size: 36px; line-height: 1; letter-spacing: -.025em; }
+.b .btn.primary { background: #fff; color: #000; }
+.b .btn.ghost { background: #121212; border: 1px solid #262626; }
+.b .fine, .b .links { color: var(--muted); }
+.b .chip { background: #0f0f0f; border: 1px solid #2a2a2a; }
+.b .chip.sel { background: #fff; color: #000; border-color: #fff; }
+.b .card { background: #0d0d0d; border: 1px solid #222; position: relative; }
+.b .card::before { content: ''; position: absolute; left: 20px; right: 20px; top: -1px; height: 1px; background: var(--sun); opacity: .8; }
+.b .tile { background: #0d0d0d; border: 1px solid #222; }
+.b .meta { color: var(--muted); }
+.b .step-title { font-weight: 600; font-size: 30px; letter-spacing: -.025em; }
+.b .xp { background: #111; border: 1px solid #262626; }
+.b .toast { background: #141414; border: 1px solid #2c2c2c; }
+.b .tabbar { background: linear-gradient(transparent, #000 30%); color: #6b6b6b; }
+.b .tabbar .on { color: #fff; }
+</style>
+</head>
+<body>
+
+<header class="page-head">
+  <h1>Bolder: two directions</h1>
+  <p>Tap through each phone. Move your mouse (or finger) over the birds and the wordmark.</p>
+</header>
+
+<nav class="switch" aria-label="Direction">
+  <button class="on" data-dir="a">A · Dusk</button>
+  <button data-dir="b">B · Ink</button>
+</nav>
+
+<main class="stage">
+  <!-- ================= A ================= -->
+  <div class="col on" data-col="a">
+    <div class="col-label"><b>A · Dusk</b><span>Warm and calm. Plum night, petal particles, glass cards. Keeps Bolder's rose and Erode.</span></div>
+    <div class="frame"><div class="phone a" data-theme="a">
+      <canvas class="fx"></canvas>
+      <div class="island"></div><div class="statusbar"><span>9:41</span><i></i></div>
+
+      <section class="scr welcome on" data-scr="welcome">
+        <div class="grow"></div>
+        <p class="kicker">A self-help app for social confidence</p>
+        <h1>Feel a little <em>bolder</em>,<br>one small step at a time.</h1>
+        <div class="stack">
+          <button class="btn primary" data-go="goals">Get started</button>
+          <button class="btn ghost" data-toast="Google sign-in arrives with the real build.">
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+            Continue with Google</button>
+        </div>
+        <div class="links"><button data-toast="Sign-in is part of the real build.">I have an account</button><button data-go="today">Just look around</button></div>
+        <p class="fine">Built on CBT, exposure and self-compassion.<br>Not a replacement for therapy.</p>
+      </section>
+
+      <section class="scr goals" data-scr="goals">
+        <button class="back" data-go="welcome" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="dots"><i class="on"></i><i></i><i></i></div>
+        <h2>What would you like to feel <em>more at ease</em> with?</h2>
+        <p class="muted" style="margin-top:10px">Pick as many as you like. You can change this later.</p>
+        <div class="chips"></div>
+        <div class="grow"></div>
+        <button class="btn primary" data-go="today">Continue</button>
+      </section>
+
+      <section class="scr today" data-scr="today">
+        <div class="today-top">
+          <div><p class="kicker">Thursday</p><h2>Good evening</h2></div>
+          <div class="xp"><svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#ffb3cb"><circle cx="12" cy="6.5" r="4"/><circle cx="17.2" cy="10.3" r="4"/><circle cx="15.2" cy="16.4" r="4"/><circle cx="8.8" cy="16.4" r="4"/><circle cx="6.8" cy="10.3" r="4"/></g><circle cx="12" cy="12" r="2.4" fill="#f7b977"/></svg><b class="xpn">40</b></div>
+        </div>
+        <div class="card">
+          <p class="meta">Today's step · Level 3 · Small asks</p>
+          <p class="step-title">Ask a shop assistant where something is.</p>
+          <div class="predict"><span class="muted">How anxious do you expect to feel?</span><b class="pv">40</b></div>
+          <input type="range" min="0" max="100" value="40" aria-label="Expected anxiety, 0 to 100">
+          <div class="two"><button class="btn primary" data-done="20">I did it</button><button class="btn ghost" data-done="10">I tried</button></div>
+          <p class="done-note muted">Logged. Later, note how anxious you actually felt and compare it with your guess.</p>
+        </div>
+        <div class="tiles">
+          <button class="tile" data-toast="Breathing, grounding and the calm-down plan live here."><b>Calm</b><span class="muted">Breathe for a minute</span></button>
+          <button class="tile" data-toast="The thought journal opens here."><b>Journal</b><span class="muted">Catch a thinking trap</span></button>
+        </div>
+      </section>
+
+      <nav class="tabbar" hidden></nav>
+      <div class="toast" role="status"></div>
+    </div></div>
+  </div>
+
+  <!-- ================= B ================= -->
+  <div class="col" data-col="b">
+    <div class="col-label"><b>B · Ink</b><span>Bold and editorial. Pure black, a sunrise gradient, big type. Colour only where it matters.</span></div>
+    <div class="frame"><div class="phone b" data-theme="b">
+      <canvas class="fx"></canvas>
+      <div class="island"></div><div class="statusbar"><span>9:41</span><i></i></div>
+
+      <section class="scr welcome on" data-scr="welcome">
+        <div class="grow"></div>
+        <p class="kicker">Social confidence, trained daily</p>
+        <h1>Speak up.<br><span class="ghost">Show up.</span><br>Be <em>bolder.</em></h1>
+        <div class="stack">
+          <button class="btn primary" data-go="goals">Get started</button>
+          <button class="btn ghost" data-toast="Google sign-in arrives with the real build.">
+            <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
+            Continue with Google</button>
+        </div>
+        <div class="links"><button data-toast="Sign-in is part of the real build.">I have an account</button><button data-go="today">Just look around</button></div>
+        <p class="fine">Built on CBT, exposure and self-compassion.<br>Not a replacement for therapy.</p>
+      </section>
+
+      <section class="scr goals" data-scr="goals">
+        <button class="back" data-go="welcome" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="dots"><i class="on"></i><i></i><i></i></div>
+        <h2>Where do you want to get <em>bolder?</em></h2>
+        <p class="muted" style="margin-top:12px">Pick as many as you like. You can change this later.</p>
+        <div class="chips"></div>
+        <div class="grow"></div>
+        <button class="btn primary" data-go="today">Continue</button>
+      </section>
+
+      <section class="scr today" data-scr="today">
+        <div class="today-top">
+          <div><p class="kicker">Thursday</p><h2 style="margin-top:6px">Today</h2></div>
+          <div class="xp"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="sunB" x1="0" x2="1"><stop offset="0" stop-color="#8b6cff"/><stop offset=".5" stop-color="#ff5f9e"/><stop offset="1" stop-color="#ffc04d"/></linearGradient></defs><path fill="url(#sunB)" d="M12 2l2.6 6.9L22 9.3l-5.8 4.6 2 7.1L12 17l-6.2 4 2-7.1L2 9.3l7.4-.4z"/></svg><b class="xpn">40</b></div>
+        </div>
+        <div class="card">
+          <p class="meta">Step 3.2 · Small asks</p>
+          <p class="step-title">Ask a shop assistant where something is.</p>
+          <div class="predict"><span class="muted">Predicted anxiety</span><b class="pv">40</b></div>
+          <input type="range" min="0" max="100" value="40" aria-label="Expected anxiety, 0 to 100">
+          <div class="two"><button class="btn primary" data-done="20">I did it</button><button class="btn ghost" data-done="10">I tried</button></div>
+          <p class="done-note muted">Logged. Later, note how anxious you actually felt and compare it with your guess.</p>
+        </div>
+        <div class="tiles">
+          <button class="tile" data-toast="Breathing, grounding and the calm-down plan live here."><b>Calm</b><span class="muted">60-second reset</span></button>
+          <button class="tile" data-toast="The thought journal opens here."><b>Journal</b><span class="muted">Test a thought</span></button>
+        </div>
+      </section>
+
+      <nav class="tabbar" hidden></nav>
+      <div class="toast" role="status"></div>
+    </div></div>
+  </div>
+</main>
+
+<script>
+(() => {
+'use strict'
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+const GOALS = ['Talking to strangers', 'Speaking up in groups', 'Phone calls', 'Being looked at', 'Saying no', 'Meeting new people', 'Asking for help', 'Eating in public']
+const TABS = [
+  ['Today', '<path d="M4 11l8-7 8 7v9H4z"/>'],
+  ['Grow', '<path d="M12 21v-8M12 13c0-4 3-7 7-7 0 4-3 7-7 7zM12 15c0-3-2.5-5.5-6-5.5 0 3.5 2.5 5.5 6 5.5z"/>'],
+  ['Calm', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>'],
+  ['Learn', '<path d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z"/>'],
+  ['You', '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'],
+]
+
+const THEMES = {
+  a: { colors: ['#ffa3c2', '#f47aa3', '#ffc6d8', '#ffd7a6', '#f6b56f', '#fff1f5', '#e9628f'], byX: false, spring: 0.042, damp: 0.86, glow: 1.0, bird: ['#ffc6d8', '#ffd7a6', '#fff1f5'] },
+  b: { colors: ['#8b6cff', '#b45cf5', '#e25cdc', '#ff5f9e', '#ff7a66', '#ff9a52', '#ffc04d'], byX: true, spring: 0.05, damp: 0.84, glow: 0.9, bird: ['#ffffff', '#ffd9f0', '#d9d2ff'] },
+}
+
+// Pre-rendered glow dots: drawing images is much cheaper than drawing gradients per particle.
+function sprite(color) {
+  const c = document.createElement('canvas'); c.width = c.height = 32
+  const g = c.getContext('2d'); const r = g.createRadialGradient(16, 16, 0, 16, 16, 16)
+  r.addColorStop(0, '#ffffff'); r.addColorStop(0.12, color); r.addColorStop(0.38, color + '55'); r.addColorStop(1, color + '00')
+  g.fillStyle = r; g.fillRect(0, 0, 32, 32); return c
+}
+
+class Field {
+  constructor(phone) {
+    this.phone = phone
+    this.theme = THEMES[phone.dataset.theme]
+    this.cv = phone.querySelector('canvas.fx')
+    this.ctx = this.cv.getContext('2d')
+    this.sprites = this.theme.colors.map(sprite)
+    this.birdSprites = this.theme.bird.map(sprite)
+    this.ptr = { x: -1e4, y: -1e4 }
+    this.mode = 'word'
+    this.wordAlpha = 1; this.wordAlphaTo = 1
+    this.birdAlpha = 1; this.birdAlphaTo = 1
+    this.flying = []
+    this.t0 = performance.now()
+    this.resize()
+    this.build()
+    addEventListener('resize', () => { const w = this.W, h = this.H; this.resize(); if (w !== this.W || h !== this.H) this.build() })
+    const toLocal = (e) => {
+      const r = phone.getBoundingClientRect(); const s = r.width / phone.offsetWidth
+      return { x: (e.clientX - r.left) / s, y: (e.clientY - r.top) / s }
+    }
+    phone.addEventListener('pointermove', (e) => { this.ptr = toLocal(e) })
+    phone.addEventListener('pointerdown', (e) => { this.ptr = toLocal(e) })
+    const away = () => { this.ptr = { x: -1e4, y: -1e4 } }
+    phone.addEventListener('pointerleave', away)
+    phone.addEventListener('pointerup', (e) => { if (e.pointerType !== 'mouse') away() })
+    phone.addEventListener('pointercancel', away)
+  }
+
+  resize() {
+    this.W = this.phone.offsetWidth; this.H = this.phone.offsetHeight
+    this.dpr = Math.min(2, devicePixelRatio || 1)
+    this.cv.width = Math.round(this.W * this.dpr); this.cv.height = Math.round(this.H * this.dpr)
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0)
+  }
+
+  build() {
+    const { W, H } = this
+    this.word = []; this.birds = []; this.dust = []
+    if (W < 10 || H < 10) return // hidden on mobile until switched to
+    // 1. Sample the wordmark into particle homes.
+    const off = document.createElement('canvas'); off.width = W; off.height = H
+    const g = off.getContext('2d')
+    const size = Math.min(W * 0.31, 128)
+    g.font = `600 ${size}px Erode, Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'
+    g.fillStyle = '#fff'; g.fillText('Bolder', W / 2, H * 0.3)
+    const data = g.getImageData(0, 0, W, H).data
+    const pts = []
+    const step = 2
+    for (let y = 0; y < H * 0.5; y += step) for (let x = 0; x < W; x += step) if (data[(y * W + x) * 4 + 3] > 140) pts.push([x, y])
+    const cap = 2300
+    const keep = pts.length > cap ? pts.filter(() => Math.random() < cap / pts.length) : pts
+    const minX = Math.min(...keep.map((p) => p[0])), maxX = Math.max(...keep.map((p) => p[0]))
+    const n = this.theme.colors.length
+    this.word = keep.map(([x, y]) => {
+      const sx = Math.random() * W, sy = Math.random() * H
+      const ci = this.theme.byX
+        ? Math.max(0, Math.min(n - 1, Math.round(((x - minX) / (maxX - minX)) * (n - 1) + (Math.random() - 0.5) * 1.4)))
+        : (Math.random() * n) | 0
+      return { x: sx, y: sy, vx: 0, vy: 0, hx: x + (Math.random() - 0.5), hy: y + (Math.random() - 0.5), ax: Math.random() * W, ay: Math.random() * H,
+        c: ci, s: 1.8 + Math.random() * 1.8, ph: Math.random() * 6.28, delay: ((x - minX) / (maxX - minX)) * 0.6 + Math.random() * 0.2 }
+    })
+    if (reduce) for (const p of this.word) { p.x = p.hx; p.y = p.hy }
+
+    // 2. Birds: a gull outline of particles that flaps and glides.
+    this.birds = []
+    const count = 5
+    for (let i = 0; i < count; i++) {
+      const sc = 1 + Math.random() * 0.6
+      const pts = []
+      for (let k = 0; k < 40; k++) {
+        const u = (k / 39) * 2 - 1
+        pts.push({ u, j: (Math.random() - 0.5) * 2.2, x: 0, y: 0, vx: 0, vy: 0, c: (Math.random() * this.birdSprites.length) | 0, s: 1.3 + Math.random() * 1.4 })
+      }
+      const bird = { x: Math.random() * W, y: 0, base: H * (0.07 + Math.random() * 0.36), sc, sp: (0.35 + Math.random() * 0.4) * (reduce ? 0 : 1), ph: Math.random() * 6.28, fs: 5 + Math.random() * 2, pts }
+      if (bird.base > H * 0.2 && bird.base < H * 0.4) bird.base = Math.random() < 0.5 ? H * 0.12 : H * 0.44 // keep the wordmark clear
+      this.birds.push(bird)
+      for (const p of pts) { const o = this.birdOffset(bird, p, 0); p.x = bird.x + o.x; p.y = bird.base + o.y }
+    }
+
+    // 3. Ambient dust.
+    this.dust = Array.from({ length: 70 }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0, dx: (Math.random() - 0.5) * 0.12, dy: -0.05 - Math.random() * 0.12, c: (Math.random() * n) | 0, s: 1.4 + Math.random() * 2.2, ph: Math.random() * 6.28 }))
+  }
+
+  birdOffset(b, p, t) {
+    const flap = reduce ? 0.4 : Math.sin(t * b.fs + b.ph)
+    const a = Math.abs(p.u)
+    const x = p.u * 24 * b.sc
+    // Wings rise and fall from the body; the tips move most.
+    const y = (-Math.pow(a, 0.75) * 13 * flap + a * a * 4 - (1 - a) * 3) * b.sc + p.j
+    return { x, y }
+  }
+
+  setScreen(name) {
+    this.mode = name === 'welcome' ? 'word' : 'ambient'
+    this.wordAlphaTo = name === 'welcome' ? 1 : 0.28
+    this.birdAlphaTo = name === 'welcome' ? 1 : 0.4
+    if (name === 'welcome') for (const p of this.word) p.delay = Math.random() * 0.4
+    this.modeAt = performance.now()
+  }
+
+  burst(fromEl, toEl, n, onEach, onDone) {
+    const pr = this.phone.getBoundingClientRect(), s = pr.width / this.phone.offsetWidth
+    const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect()
+    const fx = (a.left + a.width / 2 - pr.left) / s, fy = (a.top + a.height / 2 - pr.top) / s
+    const tx = (b.left + b.width / 2 - pr.left) / s, ty = (b.top + b.height / 2 - pr.top) / s
+    let left = n
+    for (let i = 0; i < n; i++) {
+      const ang = Math.random() * 6.28, sp = 3 + Math.random() * 7
+      this.flying.push({ x: fx + (Math.random() - 0.5) * a.width / s * 0.8, y: fy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 3, tx, ty, born: performance.now() + i * 6, c: (Math.random() * this.sprites.length) | 0, s: 3 + Math.random() * 3,
+        arrive: () => { onEach(); if (--left === 0) onDone() } })
+    }
+  }
+
+  frame(now) {
+    if (!this.phone.offsetParent) return
+    const t = (now - this.t0) / 1000
+    const { ctx, W, H, ptr } = this
+    const R = 74, R2 = R * R
+    const k = this.theme.spring, damp = this.theme.damp
+    this.wordAlpha += (this.wordAlphaTo - this.wordAlpha) * 0.06
+    this.birdAlpha += (this.birdAlphaTo - this.birdAlpha) * 0.06
+    ctx.clearRect(0, 0, W, H)
+    ctx.globalCompositeOperation = 'lighter'
+
+    const push = (p) => {
+      const dx = p.x - ptr.x, dy = p.y - ptr.y, d2 = dx * dx + dy * dy
+      if (d2 < R2 && d2 > 0.01) {
+        const d = Math.sqrt(d2), f = (1 - d / R) * 2.6
+        // Push outwards with a little swirl so it feels like scattering, not a hard wall.
+        p.vx += (dx / d) * f - (dy / d) * f * 0.35 + (Math.random() - 0.5) * 0.6
+        p.vy += (dy / d) * f + (dx / d) * f * 0.35 + (Math.random() - 0.5) * 0.6
+      }
+    }
+
+    // Dust
+    for (const p of this.dust) {
+      p.x += p.dx + p.vx; p.y += p.dy + p.vy; p.vx *= 0.92; p.vy *= 0.92; push(p)
+      if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W } if (p.x < -10) p.x = W + 10; if (p.x > W + 10) p.x = -10
+      ctx.globalAlpha = 0.18 + 0.22 * (0.5 + 0.5 * Math.sin(t * 1.3 + p.ph))
+      ctx.drawImage(this.sprites[p.c], p.x - p.s, p.y - p.s, p.s * 2, p.s * 2)
+    }
+
+    // Wordmark
+    const since = (now - (this.modeAt || this.t0)) / 1000
+    for (const p of this.word) {
+      let tx, ty
+      if (this.mode === 'word') {
+        tx = p.hx + Math.sin(t * 0.9 + p.ph) * 0.7; ty = p.hy + Math.cos(t * 0.8 + p.ph) * 0.7
+      } else {
+        tx = p.ax + Math.sin(t * 0.15 + p.ph) * 18; ty = p.ay + Math.cos(t * 0.12 + p.ph) * 18
+      }
+      const ramp = this.mode === 'word' ? Math.max(0, Math.min(1, (since - p.delay) / 0.5)) : 0.35
+      p.vx += (tx - p.x) * k * ramp; p.vy += (ty - p.y) * k * ramp
+      push(p)
+      p.vx *= damp; p.vy *= damp; p.x += p.vx; p.y += p.vy
+      const sp = Math.min(1, Math.hypot(p.vx, p.vy) / 6)
+      ctx.globalAlpha = this.wordAlpha * (0.82 + 0.18 * Math.sin(t * 2 + p.ph * 3)) * (1 - sp * 0.25)
+      const s = p.s * (1 + sp * 0.6)
+      ctx.drawImage(this.sprites[p.c], p.x - s, p.y - s, s * 2, s * 2)
+    }
+
+    // Birds
+    for (const b of this.birds) {
+      const prevX = b.x
+      b.x += b.sp
+      if (b.x > W + 70) { b.x = -70; b.base = H * [0.08, 0.13, 0.44, 0.5][(Math.random() * 4) | 0]; for (const p of b.pts) p.x -= W + 140 }
+      const by = b.base + Math.sin(t * 0.7 + b.ph) * 16
+      for (const p of b.pts) {
+        const o = this.birdOffset(b, p, t)
+        const tx = b.x + o.x, ty = by + o.y
+        p.vx += (tx - p.x) * 0.09; p.vy += (ty - p.y) * 0.09
+        push(p)
+        p.vx *= 0.8; p.vy *= 0.8; p.x += p.vx + (b.x - prevX) * 0.2; p.y += p.vy
+        ctx.globalAlpha = this.birdAlpha * 0.75
+        ctx.drawImage(this.birdSprites[p.c], p.x - p.s, p.y - p.s, p.s * 2, p.s * 2)
+      }
+    }
+
+    // Reward petals flying to the XP pill
+    for (let i = this.flying.length - 1; i >= 0; i--) {
+      const p = this.flying[i]
+      if (now < p.born) continue
+      const age = (now - p.born) / 1000
+      const pull = Math.min(1, age / 0.7) * 0.06
+      p.vx += (p.tx - p.x) * pull; p.vy += (p.ty - p.y) * pull + (age < 0.4 ? 0.15 : 0)
+      p.vx *= 0.88; p.vy *= 0.88; p.x += p.vx; p.y += p.vy
+      if (age > 0.35 && Math.hypot(p.tx - p.x, p.ty - p.y) < 10) { this.flying.splice(i, 1); p.arrive(); continue }
+      ctx.globalAlpha = 1
+      ctx.drawImage(this.sprites[p.c], p.x - p.s, p.y - p.s, p.s * 2, p.s * 2)
+    }
+    ctx.globalAlpha = 1
+    ctx.globalCompositeOperation = 'source-over'
+  }
+}
+
+// ---------- screens, chips, buttons ----------
+const fields = []
+document.querySelectorAll('.phone').forEach((phone) => {
+  const field = new Field(phone); fields.push(field)
+  const toastEl = phone.querySelector('.toast')
+  let toastTimer
+  const toast = (msg) => { toastEl.textContent = msg; toastEl.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toastEl.classList.remove('on'), 2600) }
+  const tabbar = phone.querySelector('.tabbar')
+  tabbar.innerHTML = TABS.map(([name, d], i) => `<div class="${i === 0 ? 'on' : ''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${d}</svg>${name}</div>`).join('')
+
+  const go = (name) => {
+    phone.querySelectorAll('.scr').forEach((s) => s.classList.toggle('on', s.dataset.scr === name))
+    tabbar.hidden = name !== 'today'
+    field.setScreen(name)
+    navigator.vibrate?.(8)
+  }
+  phone.addEventListener('click', (e) => {
+    const g = e.target.closest('[data-go]'); if (g) return go(g.dataset.go)
+    const tt = e.target.closest('[data-toast]'); if (tt) return toast(tt.dataset.toast)
+    const d = e.target.closest('[data-done]')
+    if (d) {
+      const card = d.closest('.card'), xpEl = phone.querySelector('.xp'), num = phone.querySelector('.xpn')
+      const gain = +d.dataset.done, start = +num.textContent, petals = gain * 3
+      let got = 0
+      card.classList.add('done')
+      navigator.vibrate?.([10, 40, 10])
+      field.burst(d, xpEl, petals, () => {
+        got++; num.textContent = start + Math.round((got / petals) * gain)
+        xpEl.classList.add('pop'); clearTimeout(xpEl._t); xpEl._t = setTimeout(() => xpEl.classList.remove('pop'), 120)
+      }, () => toast(`+${gain} XP. Effort counts, however it went.`))
+    }
+  })
+  const chips = phone.querySelector('.chips')
+  chips.innerHTML = GOALS.map((g) => `<button class="chip" aria-pressed="false">${g}</button>`).join('')
+  chips.addEventListener('click', (e) => { const c = e.target.closest('.chip'); if (!c) return; const on = c.classList.toggle('sel'); c.setAttribute('aria-pressed', on); navigator.vibrate?.(6) })
+  const range = phone.querySelector('input[type=range]'), pv = phone.querySelector('.pv')
+  range.addEventListener('input', () => { pv.textContent = range.value })
+})
+
+// Fit the phones to the window on desktop.
+function fit() {
+  const s = innerWidth > 900 ? Math.min(1, (innerHeight - 150) / 844) : 1
+  document.querySelectorAll('.frame, .phone').forEach((el) => el.style.setProperty('--s', s.toFixed(3)))
+}
+fit(); addEventListener('resize', fit)
+
+// Mobile: switch between the two directions.
+document.querySelector('.switch').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  document.querySelectorAll('.switch button').forEach((x) => x.classList.toggle('on', x === b))
+  document.querySelectorAll('.col').forEach((c) => c.classList.toggle('on', c.dataset.col === b.dataset.dir))
+  fields.forEach((f) => { f.resize(); f.build() })
+})
+
+document.fonts.ready.then(() => {
+  document.fonts.load('600 100px Erode').then(() => { fields.forEach((f) => { f.resize(); f.build(); f.t0 = performance.now() }) })
+  // Test hook: advance the simulation by n frames (the preview pane throttles animation when covered).
+  window.__step = (n) => { const t = performance.now(); for (let i = 0; i < n; i++) fields.forEach((f) => { f.t0 -= 16.7; f.modeAt = (f.modeAt || f.t0) - 16.7; f.flying.forEach((p) => { p.born -= 16.7 }); f.frame(t) }) }
+  window.__fields = fields
+  const loop = (now) => { fields.forEach((f) => f.frame(now)); requestAnimationFrame(loop) }
+  requestAnimationFrame(loop)
+})
+})()
+</script>
+</body>
+</html>

@@ -1,8 +1,9 @@
+import { useEffect } from 'react'
 import { Page } from '../components/ui'
 import { KEEP_DAYS } from '../lib/calls/recordings'
 
 const CONTACT = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim()
-export const POLICY_DATE = '19 December 2026'
+export const POLICY_DATE = '20 December 2026'
 
 /**
  * The privacy policy. Every statement here describes what the code actually does; if the code
@@ -17,6 +18,7 @@ export function PrivacyPolicy() {
 
       <h2>Your account</h2>
       <p>To create an account we store your email address, a name or nickname you choose, and your password. The password is stored only as a secure hash by our account provider, Supabase; nobody at Bolder can read it.</p>
+      <p>If you sign in with Google instead, Google shares your name, email address and profile picture link with us, and no password is stored. The app shows only your first name. We don’t receive anything else from your Google account.</p>
 
       <h2>Your app data</h2>
       <p>Your journal entries, fear ladder, challenge logs, ratings, programme progress, tree, coach conversation and settings are saved on your phone first, then copied to your account so they survive reinstalling or changing phones.</p>
@@ -60,4 +62,15 @@ export function PrivacyPolicy() {
 
 export function PrivacyScreen() {
   return <Page title="Privacy"><PrivacyPolicy /></Page>
+}
+
+/** The policy on its own public page (bolder-gold.vercel.app/privacy), for links from outside the app. */
+export function PublicPrivacyPage() {
+  useEffect(() => { document.title = 'Privacy policy · Bolder' }, [])
+  return (
+    <main className="screen public-page">
+      <PrivacyPolicy />
+      <p><a href="/">Open Bolder</a></p>
+    </main>
+  )
 }

@@ -63,7 +63,7 @@ export function TodayTab() {
         <button className="icon-btn" aria-label="Settings" onClick={() => push({ name: 'settings' })}><Icon name="gear" /></button>
       </header>
 
-      <button className="tree-card tree-card-compact" onClick={() => { haptic('tap'); push({ name: 'progress' }) }}
+      <button className="tree-card tree-card-compact" data-reward-target onClick={() => { haptic('tap'); push({ name: 'progress' }) }}
         aria-label={`Your tree: ${TREE_STAGES[tree.stage].name}, ${tree.leaves} ${tree.leaves === 1 ? 'blossom' : 'blossoms'}. Level ${stats.level}, ${stats.xp} XP. Open your progress.`}>
         <TreeScene tree={tree} height={170} compact />
         <span className="tree-info row-between">

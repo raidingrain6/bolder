@@ -13,6 +13,8 @@ const url = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim()
 const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined)?.trim()
 
 export const cloudEnabled = !!(url && key)
+/** Google sign-in shows only once it's switched on in Supabase (Authentication → Providers → Google). */
+export const googleEnabled = cloudEnabled && import.meta.env.VITE_GOOGLE_AUTH === '1'
 
 export const supabase: SupabaseClient | null = cloudEnabled
   ? createClient(url!, key!, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'bolder:auth' } })

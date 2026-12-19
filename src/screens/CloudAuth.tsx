@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { Glyph } from '../components/Glyph'
 import { Card, Chip, Icon } from '../components/ui'
-import { listAccounts } from '../lib/accounts'
-import { sendPasswordReset, setNewPassword, signIn, signUp } from '../lib/cloud/account'
+import { ParticleHero } from '../components/Particles'
+import { createAccount, listAccounts } from '../lib/accounts'
+import { sendPasswordReset, setNewPassword, signIn, signInWithGoogle, signUp } from '../lib/cloud/account'
 import { haptic } from '../lib/haptics'
-import { startDemo } from '../lib/store'
+import { pop } from '../lib/nav'
+import { googleEnabled } from '../lib/cloud/client'
+import { currentAccountId, openAccount, startDemo } from '../lib/store'
 import { PrivacyPolicy } from './Privacy'
 
 type Mode = 'welcome' | 'signin' | 'signup' | 'forgot' | 'privacy'
@@ -23,26 +25,105 @@ export function CloudAuthScreen() {
     </div>
   )
 
+  return <Welcome onSignIn={() => setMode('signin')} onPrivacy={() => setMode('privacy')} />
+}
+
+/** First screen anyone sees: the particle wordmark and the ways in. Starting needs no account. */
+function Welcome({ onSignIn, onPrivacy }: { onSignIn: () => void; onPrivacy: () => void }) {
+  const [error, setError] = useState('')
+  const local = listAccounts()
+  const startGuest = () => {
+    haptic('tap')
+    const a = createAccount('')
+    openAccount(a.id)
+  }
   return (
-    <div className="onboarding">
-      <div className="content">
-        <div className="hero-icon" aria-hidden><Glyph e="🌱" /></div>
-        <h1 style={{ textAlign: 'center' }}>Bolder</h1>
-        <p className="muted" style={{ textAlign: 'center', fontSize: 18 }}>
-          Build social confidence one small, doable step at a time, using methods from cognitive behavioural therapy.
+    <div className="welcome">
+      <ParticleHero y={0.25} />
+      <div className="welcome-body">
+        <p className="welcome-kicker">A self-help app for social confidence</p>
+        <h1 className="welcome-title">Feel a little <em>bolder</em>,<br />one small step at a time.</h1>
+        <div className="stack-s">
+          <button className="btn btn-primary" onClick={startGuest} data-testid="get-started">Get started</button>
+          <GoogleButton onError={setError} />
+          <ErrorText text={error} />
+        </div>
+        <div className="welcome-links">
+          <button className="link-btn" onClick={() => { haptic('tap'); onSignIn() }} data-testid="sign-in">I have an account</button>
+          <button className="link-btn" onClick={() => { haptic('tap'); startDemo() }} data-testid="demo">Just look around</button>
+        </div>
+        {local.length > 0 && (
+          <div className="welcome-links">
+            {local.slice(0, 2).map((a) => <button key={a.id} className="link-btn" onClick={() => openAccount(a.id)}>Continue as {a.name}</button>)}
+          </div>
+        )}
+        <p className="welcome-fine">
+          Built on CBT, exposure therapy, ACT and self-compassion. Not a replacement for therapy.{' '}
+          <button className="link-btn" onClick={onPrivacy}>Privacy</button>
         </p>
-        <Card className="stack-s">
-          {[['🪜', 'A gentle programme that builds up over weeks'], ['🧪', 'Test your fears against what actually happens'], ['📝', 'A thought journal to catch thinking traps'], ['🌿', 'Calm tools for anxious moments']].map(([icon, text]) => (
-            <div key={text} className="row"><span className="feature-icon" aria-hidden><Glyph e={icon} size={20} /></span><span>{text}</span></div>
-          ))}
+      </div>
+    </div>
+  )
+}
+
+const GOOGLE_G = (
+  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.3 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z" />
+    <path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+    <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+    <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z" />
+  </svg>
+)
+
+/** "Continue with Google". Leaves for Google's sign-in page and comes back signed in. */
+export function GoogleButton({ importFrom, onError, before, label = 'Continue with Google' }: {
+  importFrom?: string; onError: (msg: string) => void; before?: () => void | Promise<void>; label?: string
+}) {
+  const [busy, setBusy] = useState(false)
+  if (!googleEnabled) return null
+  return (
+    <button type="button" className="btn btn-glass" disabled={busy} data-testid="google" onClick={async () => {
+      haptic('tap'); setBusy(true); onError('')
+      await before?.()
+      const r = await signInWithGoogle(importFrom)
+      if (r.error) { setBusy(false); onError(r.error) }
+    }}>
+      {GOOGLE_G} {busy ? 'Opening Google…' : label}
+    </button>
+  )
+}
+
+/** For someone using Bolder without an account: keep this phone's progress in a new account. */
+export function SaveAccountScreen() {
+  const id = currentAccountId() ?? undefined
+  const [email, setEmail] = useState(false)
+  const [privacy, setPrivacy] = useState(false)
+  const [error, setError] = useState('')
+  if (privacy) return (
+    <div className="overlay-screen"><div className="inner"><div className="onboarding">
+      <div className="row-between"><button className="btn btn-ghost" onClick={() => setPrivacy(false)}>Back</button><span /></div>
+      <div className="content"><PrivacyPolicy /></div>
+    </div></div></div>
+  )
+  if (email) return <div className="overlay-screen"><div className="inner"><SignUp onBack={() => setEmail(false)} onSignIn={pop} onPrivacy={() => setPrivacy(true)} importFrom={id} /></div></div>
+  return (
+    <div className="overlay-screen" role="dialog" aria-label="Save your progress"><div className="inner"><div className="onboarding">
+      <div className="row-between"><button className="btn btn-ghost" onClick={pop}>Back</button><span /></div>
+      <div className="content">
+        <h1>Keep your progress safe</h1>
+        <p className="muted">Right now everything lives only on this phone. With an account it’s backed up, so it’s still here if you change phones or reinstall. Everything you’ve done so far comes with you.</p>
+        <Card className="stack-s small">
+          <p>• Your journal and logs stay private to you.</p>
+          <p>• Practice-partner calls need an account, so they stay anonymous but accountable.</p>
         </Card>
       </div>
       <div className="stack-s">
-        <button className="btn btn-primary" onClick={() => { haptic('tap'); setMode('signup') }} data-testid="create-account">Create an account</button>
-        <button className="btn btn-secondary" onClick={() => { haptic('tap'); setMode('signin') }} data-testid="sign-in">I already have an account</button>
-        <button className="btn btn-ghost" onClick={() => { haptic('tap'); startDemo() }} data-testid="demo">Explore with demo data</button>
+        <GoogleButton importFrom={id} onError={setError} />
+        <ErrorText text={error} />
+        <button className="btn btn-primary" onClick={() => setEmail(true)}>Use email instead</button>
+        <p className="small faint" style={{ textAlign: 'center' }}>By continuing you agree to the <button className="link-btn" onClick={() => setPrivacy(true)}>privacy policy</button>.</p>
       </div>
-    </div>
+    </div></div></div>
   )
 }
 
@@ -97,18 +178,19 @@ function SignIn({ onBack, onForgot, onSignUp }: { onBack: () => void; onForgot: 
       </div>
       <div className="stack-s">
         <button className="btn btn-primary" type="submit" disabled={!ok || busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <GoogleButton onError={setError} />
         <button type="button" className="btn btn-ghost" onClick={onSignUp}>New here? Create an account</button>
       </div>
     </form>
   )
 }
 
-function SignUp({ onBack, onSignIn, onPrivacy }: { onBack: () => void; onSignIn: () => void; onPrivacy: () => void }) {
+function SignUp({ onBack, onSignIn, onPrivacy, importFrom: preset }: { onBack: () => void; onSignIn: () => void; onPrivacy: () => void; importFrom?: string }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [agreed, setAgreed] = useState(false)
-  const [importFrom, setImportFrom] = useState<string | undefined>()
+  const [importFrom, setImportFrom] = useState<string | undefined>(preset)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sentTo, setSentTo] = useState('')
@@ -148,7 +230,7 @@ function SignUp({ onBack, onSignIn, onPrivacy }: { onBack: () => void; onSignIn:
           <Field label="What should we call you?" value={name} onChange={setName} autoComplete="given-name" hint="A first name or nickname. Practice partners never see it." />
           <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />
           <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete="new-password" hint="At least 8 characters." />
-          {local.length > 0 && (
+          {!preset && local.length > 0 && (
             <div className="stack-s">
               <span className="label">Bring in a profile from this phone?</span>
               <div className="wrap">

@@ -25,6 +25,7 @@ export type Screen =
   | { name: 'achievements' }
   | { name: 'programs' }
   | { name: 'programIntro'; id: string }
+  | { name: 'saveAccount' }
 
 interface NavState { tab: Tab; stack: Screen[] }
 

@@ -21,7 +21,10 @@ const redirectTo = () => `${window.location.origin}/`
 
 async function openFromSession(session: Session): Promise<void> {
   const user = session.user
-  const name = String(user.user_metadata?.name ?? '').trim()
+  const meta = user.user_metadata ?? {}
+  const fromGoogle = user.app_metadata?.provider === 'google'
+  // Google gives a full name; Bolder greets people by first name only.
+  const name = fromGoogle ? String(meta.full_name ?? meta.name ?? '').trim().split(/\s+/)[0] : String(meta.name ?? '').trim()
   if (!getAccount(user.id)) createAccount(name || 'Me', { id: user.id, cloud: true, email: user.email ?? undefined })
   set({ email: user.email ?? null })
 
@@ -71,6 +74,18 @@ export async function signUp(name: string, email: string, password: string, impo
   const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirectTo(), data: { name: name.trim() } } })
   if (error) return { error: friendlyAuthError(error.message) }
   return { needsConfirm: !data.session }
+}
+
+/**
+ * Sign in or sign up with Google. The page leaves for Google and comes back signed in.
+ * `importFrom` brings a profile already started on this phone into the account.
+ */
+export async function signInWithGoogle(importFrom?: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
+  if (importFrom) localStorage.setItem(IMPORT_KEY, importFrom)
+  else localStorage.removeItem(IMPORT_KEY)
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectTo() } })
+  return error ? { error: friendlyAuthError(error.message) } : {}
 }
 
 export async function signIn(email: string, password: string): Promise<{ error?: string }> {

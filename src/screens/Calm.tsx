@@ -6,6 +6,7 @@ import { formatCitation } from '../content/citations'
 import { haptic } from '../lib/haptics'
 import { push } from '../lib/nav'
 import { logCalm } from '../lib/store'
+import { ParticleOrb } from '../components/Particles'
 
 export function CalmTab() {
   return (
@@ -148,7 +149,9 @@ function Breathing({ tool }: { tool: CalmTool }) {
   return (
     <div className="stack" style={{ alignItems: 'center' }}>
       <div className="breath-stage">
-        <div className="breath-circle" aria-hidden style={{ transform: `scale(${scale})`, transitionDuration: running && !reduced ? `${phase?.seconds ?? 1}s` : '0.6s', opacity: reduced && running ? (phase.scale > 0.7 ? 1 : 0.6) : 1 }} />
+        <div className="breath-orb" aria-hidden style={{ opacity: reduced && running ? (phase.scale > 0.7 ? 1 : 0.6) : 1 }}>
+          <ParticleOrb scale={scale} seconds={running && !reduced ? phase?.seconds ?? 1 : 0.6} />
+        </div>
         <span className="breath-label" aria-live="polite">
           {finished ? 'Nicely done' : running ? phase.label : 'Ready'}
         </span>

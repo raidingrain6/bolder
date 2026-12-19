@@ -11,6 +11,7 @@ import { getAccount, pinSupported, renameAccount, setPin } from '../lib/accounts
 import { closeAccount, deleteCurrentAccount, exportData, isDemo, updateProfile, updateSettings, useAccountId, useData } from '../lib/store'
 import { deleteAccount, forceSignOut, sendPasswordReset, signOut as cloudSignOut } from '../lib/cloud/account'
 import { syncError, useSyncStatus } from '../lib/cloud/sync'
+import { cloudEnabled } from '../lib/cloud/client'
 import { EVIDENCE, GOALS, type CoachModel, type EvidenceLevel, type Goal, type ThemeMode } from '../lib/types'
 
 export function SettingsScreen() {
@@ -112,6 +113,13 @@ export function SettingsScreen() {
                 </div>
               )}
             </>
+          )}
+          {!demo && !cloud && cloudEnabled && (
+            <div className="stack-s">
+              <span className="label">Back up your progress</span>
+              <p className="small muted">You’re using Bolder without an account, so your progress lives only on this phone.</p>
+              <button className="btn btn-primary" onClick={() => push({ name: 'saveAccount' })}>Create a free account</button>
+            </div>
           )}
           <button className="btn btn-secondary" onClick={signOut} disabled={busy} data-testid="sign-out">{demo ? 'Exit demo' : cloud ? 'Sign out' : 'Switch profile / sign out'}</button>
         </Card>

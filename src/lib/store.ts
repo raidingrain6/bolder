@@ -14,7 +14,7 @@ import { autoOpenAccountId, createAccount, dataKey, migrateLegacy, readIndex, re
 
 export function defaultSettings(): Settings {
   return {
-    theme: 'system', accent: 'blossom', haptics: true, reduceCelebrations: false, country: 'auto',
+    theme: 'dark', accent: 'blossom', haptics: true, reduceCelebrations: false, country: 'auto',
     coachMode: 'local', cloudConsent: false, coachModel: 'claude-haiku-5-5', ownApiKey: '',
   }
 }
@@ -175,6 +175,18 @@ export function onCelebrate(l: CelebrationListener): () => void {
 }
 
 
+// Rewards: a quick petal burst after any finished activity (see RewardLayer). Not shown with reduced celebrations.
+type RewardListener = (xp: number) => void
+const rewardListeners = new Set<RewardListener>()
+export function onReward(l: RewardListener): () => void {
+  rewardListeners.add(l)
+  return () => { rewardListeners.delete(l) }
+}
+function reward(xp: number): void {
+  if (data.settings.reduceCelebrations) return
+  rewardListeners.forEach((l) => l(xp))
+}
+
 export function celebrate(c: Celebration): void {
   if (data.settings.reduceCelebrations) return
   celebrationListeners.forEach((l) => l(c))
@@ -241,6 +253,7 @@ export function markPlanItem(item: PlanItem, done = true, reflectionText?: strin
     if (reflectionText !== undefined) plan.reflectionText = reflectionText
   })
   const nowComplete = data.plans[key] ? planComplete(data.plans[key]) : false
+  if (done) reward(10)
   refresh()
   if (!wasComplete && nowComplete) {
     celebrate({ icon: '🎉', title: 'Today’s plan complete', message: 'Five small steps, done. That’s how confidence is built.' })
@@ -264,6 +277,7 @@ export function logExposure(entry: Omit<ExposureLog, 'id' | 'date' | 'xp'>, newS
     const plan = d.plans[dayKey()]
     if (plan && plan.challengeRef === entry.ref) plan.done.challenge = true
   })
+  reward(exposureXP(entry.completed, entry.level))
   refresh()
 }
 
@@ -320,6 +334,7 @@ export function leaveProgram(): void {
 
 export function saveRecord(record: Omit<ThoughtRecord, 'id' | 'date'>): void {
   update((d) => { d.records.unshift({ ...record, id: uid(), date: new Date().toISOString() }) })
+  reward(10)
   refresh()
 }
 
@@ -357,11 +372,13 @@ export function markLessonRead(id: string): void {
     const plan = d.plans[dayKey()]
     if (plan && plan.lessonId === id) plan.done.lesson = true
   })
+  reward(8)
   refresh()
 }
 
 export function logCalm(session: Omit<CalmSession, 'id' | 'date'>): void {
   update((d) => { d.calm.push({ ...session, id: uid(), date: new Date().toISOString() }) })
+  reward(6)
   refresh()
 }
 
