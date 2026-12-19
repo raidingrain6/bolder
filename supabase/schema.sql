@@ -73,6 +73,18 @@ create policy "file a report" on public.reports for insert to authenticated
   with check ((select auth.uid()) = reporter_id and status = 'open');
 
 -- ---------------------------------------------------------------------------------------------------
+-- Table permissions. Newer Supabase projects don't grant access to new tables automatically.
+-- Signed-out visitors (anon) get nothing; signed-in users get only what the policies above allow;
+-- the server (service_role, the secret key) gets everything.
+-- ---------------------------------------------------------------------------------------------------
+grant usage on schema public to authenticated, service_role;
+revoke all on public.user_data, public.call_recordings, public.reports from anon;
+grant select, insert, update, delete on public.user_data to authenticated;
+grant insert on public.call_recordings to authenticated;
+grant insert on public.reports to authenticated;
+grant all on public.user_data, public.call_recordings, public.reports to service_role;
+
+-- ---------------------------------------------------------------------------------------------------
 -- Storage: private bucket for recordings, upload-only for users
 -- ---------------------------------------------------------------------------------------------------
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)

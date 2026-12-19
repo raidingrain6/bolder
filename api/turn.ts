@@ -9,8 +9,13 @@ import { accountsConfigured, userFrom } from './_lib/supabase.js'
 
 export async function GET(req: Request): Promise<Response> {
   if (accountsConfigured() && !(await userFrom(req))) return json({ error: 'Please sign in to use calls.' }, 401)
-  const app = process.env.METERED_APP
+  // Accept the bare name or the full address (https://<name>.metered.live/...).
+  const app = process.env.METERED_APP?.trim().replace(/^https?:\/\//i, '').replace(/\.metered\.live.*$/i, '').replace(/\/.*$/, '')
   const key = process.env.METERED_API_KEY
+  // Or a fixed credential from the Metered dashboard (Credentials → username and password).
+  const username = process.env.METERED_TURN_USERNAME?.trim()
+  const credential = process.env.METERED_TURN_PASSWORD?.trim()
+  if (!key && username && credential) return json({ iceServers: fixedServers(username, credential) }, 200)
   if (!app || !key) return json({ error: 'The call relay isn’t set up on this server yet.' }, 503)
   if (!/^[a-z0-9-]+$/i.test(app)) return json({ error: 'METERED_APP should be just the app name.' }, 500)
   try {
@@ -22,6 +27,16 @@ export async function GET(req: Request): Promise<Response> {
   } catch {
     return json({ error: 'Couldn’t reach the call relay.' }, 503)
   }
+}
+
+function fixedServers(username: string, credential: string) {
+  return [
+    { urls: 'stun:stun.relay.metered.ca:80' },
+    { urls: 'turn:global.relay.metered.ca:80', username, credential },
+    { urls: 'turn:global.relay.metered.ca:80?transport=tcp', username, credential },
+    { urls: 'turn:global.relay.metered.ca:443', username, credential },
+    { urls: 'turns:global.relay.metered.ca:443?transport=tcp', username, credential },
+  ]
 }
 
 function json(body: unknown, status: number): Response {

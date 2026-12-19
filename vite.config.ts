@@ -44,7 +44,7 @@ export default defineConfig(({ mode }) => {
   // Make ANTHROPIC_API_KEY from .env.local available to the dev API (never to the browser bundle).
   const env = loadEnv(mode, process.cwd(), '')
   if (env.ANTHROPIC_API_KEY) process.env.ANTHROPIC_API_KEY = env.ANTHROPIC_API_KEY
-  for (const k of ['METERED_APP', 'METERED_API_KEY', 'SUPABASE_URL', 'VITE_SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'CRON_SECRET']) if (env[k]) process.env[k] = env[k]
+  for (const k of ['METERED_APP', 'METERED_API_KEY', 'METERED_TURN_USERNAME', 'METERED_TURN_PASSWORD', 'SUPABASE_URL', 'VITE_SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'CRON_SECRET']) if (env[k]) process.env[k] = env[k]
 
   return {
     plugins: [
