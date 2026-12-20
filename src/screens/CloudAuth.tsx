@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Card, Chip, Icon } from '../components/ui'
+import { Card, Chip } from '../components/ui'
 import { ParticleHero } from '../components/Particles'
 import { InstallButton } from '../components/Install'
 import { createAccount, listAccounts } from '../lib/accounts'
-import { confirmEmailCode, pendingEmail, sendEmailCode, sendPasswordReset, setNewPassword, signIn, signInWithGoogle, signUp } from '../lib/cloud/account'
+import { confirmEmailCode, confirmSignUpCode, pendingEmail, resendSignUpCode, sendEmailCode, sendPasswordReset, setNewPassword, signIn, signInWithGoogle, signUp } from '../lib/cloud/account'
 import { haptic } from '../lib/haptics'
 import { pop } from '../lib/nav'
 import { googleEnabled } from '../lib/cloud/client'
@@ -153,14 +153,17 @@ function Field({ label, type = 'text', value, onChange, autoComplete, hint }: {
   )
 }
 
-/** The 6-digit code from the email. Digits only; phones offer it from the message. */
+/** Email codes are 6 to 10 digits, whatever length the server is set to. */
+export const codeReady = (c: string) => c.length >= 6
+
+/** The code from the email. Digits only; phones offer it from the message. */
 export function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <div className="field">
       <label>
-        <span className="label" style={{ display: 'block', marginBottom: 6 }}>6-digit code</span>
-        <input className="input code-input" inputMode="numeric" autoComplete="one-time-code" value={value} maxLength={6}
-          onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+        <span className="label" style={{ display: 'block', marginBottom: 6 }}>Code from the email</span>
+        <input className="input code-input" inputMode="numeric" autoComplete="one-time-code" value={value} maxLength={10}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 10))} />
       </label>
     </div>
   )
@@ -192,7 +195,7 @@ export function EmailConfirmCard() {
     else { setSent(true); setNote(`Code sent to ${email.trim()}.`) }
   }
   async function confirm() {
-    if (code.length !== 6 || busy) return
+    if (!codeReady(code) || busy) return
     setBusy(true); setError('')
     const r = await confirmEmailCode(email, code, id)
     setBusy(false)
@@ -203,7 +206,7 @@ export function EmailConfirmCard() {
     <div className="stack-s">
       <span className="label">Confirm your email</span>
       <p className="small muted">
-        {sent ? `Enter the 6-digit code we emailed to ${email.trim()}. ` : fixed ? `Send a code to ${email.trim()} to confirm it. ` : 'Add your email and we’ll send you a 6-digit code. '}
+        {sent ? `Enter the code we emailed to ${email.trim()}. ` : fixed ? `Send a code to ${email.trim()} to confirm it. ` : 'Add your email and we’ll send you a code. '}
         Confirming backs up your progress and turns on practice-partner calls.
       </p>
       {!fixed && !sent && <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />}
@@ -212,7 +215,7 @@ export function EmailConfirmCard() {
       {note && !error && <p className="small" role="status" style={{ color: 'var(--success)' }}>{note}</p>}
       {sent ? (
         <>
-          <button className="btn btn-primary" onClick={confirm} disabled={code.length !== 6 || busy}>{busy ? 'Checking…' : 'Confirm'}</button>
+          <button className="btn btn-primary" onClick={confirm} disabled={!codeReady(code) || busy}>{busy ? 'Checking…' : 'Confirm'}</button>
           <div className="row" style={{ gap: 18, flexWrap: 'wrap' }}>
             <button className="link-btn" onClick={send} disabled={busy}>Send a new code</button>
             <button className="link-btn" onClick={changeEmail}>Use a different email</button>
@@ -243,7 +246,7 @@ function SignIn({ onBack, onForgot, onSignUp }: { onBack: () => void; onForgot: 
   const [withCode, setWithCode] = useState(false)
   const [codeSent, setCodeSent] = useState(false)
   const [code, setCode] = useState('')
-  const ok = withCode ? validEmail(email) && (!codeSent || code.length === 6) : validEmail(email) && password.length > 0
+  const ok = withCode ? validEmail(email) && (!codeSent || codeReady(code)) : validEmail(email) && password.length > 0
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -263,7 +266,7 @@ function SignIn({ onBack, onForgot, onSignUp }: { onBack: () => void; onForgot: 
       <div className="row-between"><button type="button" className="btn btn-ghost" onClick={() => { setWithCode(false); setCodeSent(false); setCode(''); setError('') }}>Back</button><span /></div>
       <div className="content">
         <h1>Welcome back</h1>
-        <p className="muted">{codeSent ? `Enter the 6-digit code we emailed to ${email.trim()}.` : 'We’ll email you a 6-digit code to sign in.'}</p>
+        <p className="muted">{codeSent ? `Enter the code we emailed to ${email.trim()}.` : 'We’ll email you a code to sign in.'}</p>
         <Card className="stack">
           {codeSent ? <CodeField value={code} onChange={setCode} /> : <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />}
           <ErrorText text={error} />
@@ -309,6 +312,8 @@ function SignUp({ onBack, onSignIn, onPrivacy, importFrom: preset }: { onBack: (
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sentTo, setSentTo] = useState('')
+  const [code, setCode] = useState('')
+  const [note, setNote] = useState('')
   const local = listAccounts().filter((a) => a.name.trim() && !a.demo)
   const ok = name.trim() && validEmail(email) && password.length >= 8 && agreed
 
@@ -323,16 +328,36 @@ function SignUp({ onBack, onSignIn, onPrivacy, importFrom: preset }: { onBack: (
     if (r.needsConfirm) setSentTo(email.trim())
   }
 
+  async function confirm(e: FormEvent) {
+    e.preventDefault()
+    if (!codeReady(code) || busy) return
+    setBusy(true); setError(''); setNote('')
+    const r = await confirmSignUpCode(sentTo, code)
+    setBusy(false)
+    if (r.error) { haptic('soft'); setError(r.error) } else haptic('success')
+  }
+  async function resend() {
+    setBusy(true); setError(''); setNote('')
+    const r = await resendSignUpCode(sentTo)
+    setBusy(false)
+    if (r.error) setError(r.error); else setNote('New code sent.')
+  }
+
   if (sentTo) return (
-    <div className="onboarding">
-      <div className="content" style={{ textAlign: 'center' }}>
-        <span className="icon-tile xl" style={{ margin: '0 auto' }} aria-hidden><Icon name="check" size={32} /></span>
+    <form className="onboarding" onSubmit={confirm}>
+      <div className="row-between"><button type="button" className="btn btn-ghost" onClick={() => { setSentTo(''); setCode(''); setError('') }}>Back</button><span /></div>
+      <div className="content">
         <h1>Check your email</h1>
-        <p className="muted">We sent a link to <b>{sentTo}</b>. Open it on this device to finish creating your account.</p>
-        <p className="small faint">Nothing there after a few minutes? Check your spam folder.</p>
+        <p className="muted">Enter the code we sent to <b>{sentTo}</b> to finish creating your account.</p>
+        <Card className="stack">
+          <CodeField value={code} onChange={setCode} />
+          <ErrorText text={error} />
+          {note && !error && <p className="small" role="status" style={{ color: 'var(--success)' }}>{note}</p>}
+        </Card>
+        <p className="small faint">Nothing there after a minute? Check your spam folder, or <button type="button" className="link-btn" onClick={resend} disabled={busy}>send a new code</button>.</p>
       </div>
-      <button className="btn btn-secondary" onClick={onSignIn}>I’ve confirmed, sign in</button>
-    </div>
+      <button className="btn btn-primary" type="submit" disabled={!codeReady(code) || busy}>{busy ? 'Checking…' : 'Create my account'}</button>
+    </form>
   )
 
   return (

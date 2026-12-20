@@ -78,12 +78,30 @@ export async function signUp(name: string, email: string, password: string, impo
   else localStorage.removeItem(IMPORT_KEY)
   const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirectTo(), data: { name: name.trim() } } })
   if (error) return { error: friendlyAuthError(error.message) }
+  // An email that already has an account gets no email and an empty user back, by design.
+  if (data.user && !data.session && data.user.identities?.length === 0) {
+    localStorage.removeItem(IMPORT_KEY)
+    return { error: 'This email already has an account. Sign in with Google, or choose “Email me a code instead” on the sign-in screen.' }
+  }
   return { needsConfirm: !data.session }
+}
+
+/** Finish a password sign-up with the code from its confirmation email. */
+export async function confirmSignUpCode(email: string, code: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
+  const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.replace(/\s/g, ''), type: 'signup' })
+  return error ? { error: friendlyAuthError(error.message) } : {}
+}
+
+export async function resendSignUpCode(email: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
+  const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: redirectTo() } })
+  return error ? { error: friendlyAuthError(error.message) } : {}
 }
 
 // ---------------------------------------------------------------------------
 // Email codes: an account from just an email. People give their email when they
-// start; Bolder sends a 6-digit code and they confirm it in Settings when they like.
+// start; Bolder sends a code and they confirm it in Settings when they like.
 // ---------------------------------------------------------------------------
 
 const PENDING_KEY = 'bolder:pending-email'
@@ -103,7 +121,7 @@ export function rememberEmail(email: string, accountId: string): void {
   localStorage.setItem(PENDING_KEY, JSON.stringify({ email: email.trim(), accountId }))
 }
 
-/** Email a 6-digit code. `newAccount: false` only signs in people who already have one. */
+/** Email a sign-in code. `newAccount: false` only signs in people who already have one. */
 export async function sendEmailCode(email: string, opts: { accountId?: string; name?: string; newAccount?: boolean } = {}): Promise<{ error?: string }> {
   if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
   const { error } = await supabase.auth.signInWithOtp({

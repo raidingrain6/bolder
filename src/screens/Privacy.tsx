@@ -17,7 +17,8 @@ export function PrivacyPolicy() {
       <p>Bolder helps you practise social confidence. What you write here can be personal, so we keep as little as possible and protect what we keep. This page explains exactly what is stored, where, and for how long.</p>
 
       <h2>Your account</h2>
-      <p>To create an account we store your email address, a name or nickname you choose, and your password. The password is stored only as a secure hash by our account provider, Supabase; nobody at Bolder can read it.</p>
+      <p>To create an account we store your email address and, if you give one, a name or nickname. If you choose a password, it is stored only as a secure hash by our account provider, Supabase; nobody at Bolder can read it. You can also sign in with a one-time code we email you, with no password at all.</p>
+      <p>Sign-in and confirmation codes are emailed from noreply@getbolder.app through our email provider, Resend, which sees your email address and the message it delivers. We only email you codes and links you asked for: no newsletters or marketing.</p>
       <p>If you sign in with Google instead, Google shares your name, email address and profile picture link with us, and no password is stored. The app shows only your first name. We don’t receive anything else from your Google account.</p>
 
       <h2>Your app data</h2>

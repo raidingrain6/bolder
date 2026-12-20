@@ -246,7 +246,7 @@ export function Onboarding() {
                 <input className="input" type="email" value={email} autoComplete="email" autoCapitalize="none" spellCheck={false}
                   onChange={(e) => setEmail(e.target.value)} data-testid="onboarding-email" />
               </label>
-              <span className="hint">We’ll email you a 6-digit code. Confirm it in Settings whenever you like to back up your progress and turn on practice calls.</span>
+              <span className="hint">We’ll email you a code. Confirm it in Settings whenever you like to back up your progress and turn on practice calls.</span>
             </div>
           )}
           <button className="btn btn-primary" onClick={start} disabled={guest && !validEmail(email)} data-testid="finish-onboarding">Start my first day</button>
