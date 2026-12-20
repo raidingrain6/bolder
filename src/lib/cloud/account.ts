@@ -111,6 +111,8 @@ export async function sendEmailCode(email: string, opts: { accountId?: string; n
     options: { shouldCreateUser: opts.newAccount ?? true, emailRedirectTo: redirectTo(), data: opts.name?.trim() ? { name: opts.name.trim() } : undefined },
   })
   if (error) return { error: friendlyAuthError(error.message) }
+  // The email also has a link: tapped on this phone, it brings this profile's progress along too.
+  if (opts.accountId) localStorage.setItem(IMPORT_KEY, opts.accountId)
   if (opts.accountId) localStorage.setItem(PENDING_KEY, JSON.stringify({ email: email.trim(), accountId: opts.accountId, sentAt: new Date().toISOString() }))
   return {}
 }
