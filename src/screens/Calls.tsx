@@ -6,7 +6,8 @@ import { haptic } from '../lib/haptics'
 import { push } from '../lib/nav'
 import { currentAccountId, isDemo, logPeerCall, updateSettings, useData } from '../lib/store'
 import { cloudEnabled, supabase } from '../lib/cloud/client'
-import { findPartner, randomNickname, relayServers, type CallMessage, type Match } from '../lib/calls/match'
+import { openPhone, randomNickname, relayServers, type CallMessage, type Incoming, type Match, type Phone } from '../lib/calls/match'
+import { joinLobby, type Lobby, type Waiting } from '../lib/calls/lobby'
 import { KEEP_DAYS, deleteRecording, saveRecording, startRecording, uploadRecording, type Recording } from '../lib/calls/recordings'
 import { VOICE_MODES, openVoice, type VoiceChain, type VoiceMode } from '../lib/calls/voice'
 import { uid } from '../lib/util'
@@ -15,7 +16,7 @@ import { getAccount } from '../lib/accounts'
 const REPORT_EMAIL = (import.meta.env.VITE_REPORT_EMAIL as string | undefined)?.trim() || ''
 const REASONS = ['Rude or hurtful', 'Sexual or inappropriate', 'Hate or harassment', 'Asked for personal details', 'Seemed under 18', 'Seemed in danger', 'Something else']
 
-type Stage = 'setup' | 'searching' | 'call' | 'after'
+type Stage = 'setup' | 'lobby' | 'connecting' | 'call' | 'after'
 
 export function CallsScreen() {
   const { settings } = useData()
@@ -39,6 +40,11 @@ export function CallsScreen() {
   const [offered, setOffered] = useState(false)
   const [theirShare, setTheirShare] = useState<string | null>(null)
   const [declined, setDeclined] = useState(false)
+  const [others, setOthers] = useState<Waiting[]>([])
+  const [live, setLive] = useState(false)
+  const [ringing, setRinging] = useState<Incoming | null>(null)
+  const [calling, setCalling] = useState<Waiting | null>(null)
+  const [notice, setNotice] = useState('')
 
   const me = useRef(randomNickname())
   const abort = useRef<AbortController | null>(null)
@@ -50,6 +56,11 @@ export function CallsScreen() {
   const callId = useRef('')
   const startedAt = useRef(0)
   const offeredRef = useRef(false)
+  const phone = useRef<Phone | null>(null)
+  const lobby = useRef<Lobby | null>(null)
+  const ringAbort = useRef<AbortController | null>(null)
+  /** The match whose audio is still connecting. */
+  const connectingTo = useRef<Match | null>(null)
 
   useEffect(() => { relayServers().then(setRelay) }, [])
   useEffect(() => {
@@ -58,7 +69,7 @@ export function CallsScreen() {
     return () => window.clearInterval(t)
   }, [stage])
   // Leaving the screen always hangs up and releases the microphone.
-  useEffect(() => () => { abort.current?.abort(); match.current?.close(); chain.current?.stop() }, [])
+  useEffect(() => () => { abort.current?.abort(); ringAbort.current?.abort(); match.current?.close(); chain.current?.stop(); lobby.current?.leave(); phone.current?.close() }, [])
 
   const t = callTopicById(topic)!
   // With accounts switched on, calls need a signed-in account so recordings and reports can be kept safely.
@@ -67,35 +78,130 @@ export function CallsScreen() {
   const needsAccount = cloudEnabled && (demo || !(accountId && getAccount(accountId)?.cloud))
   const canCall = !needsAccount && relay !== 'checking' && (relay !== null || localTest)
 
+  const iceServers = () => (relay && relay !== 'checking' ? relay : [{ urls: 'stun:stun.l.google.com:19302' }])
+
+  /** Go online: open a call line and appear in the waiting room. */
   async function start() {
     setError('')
+    setNotice('')
     haptic('tap')
+    const online = new AbortController()
+    abort.current = online
+    setStage('lobby')
+    setLive(false)
+    try {
+      const p = await openPhone({ name: me.current, iceServers: iceServers(), relayOnly: !(localTest && !relay), signal: online.signal })
+      if (online.signal.aborted) { p.close(); return }
+      phone.current = p
+      p.onIncoming((call) => {
+        haptic('success')
+        setRinging(call)
+        call.onGone(() => { setRinging((r) => (r === call ? null : r)); setNotice(`${call.from} hung up before you answered.`) })
+      })
+      lobby.current = joinLobby({ peerId: p.id, name: me.current, topic, since: Date.now() }, setOthers, setLive)
+    } catch (e) {
+      if (online.signal.aborted) return
+      setError('Couldn’t open the waiting room. Check your connection and try again.')
+      setStage('setup')
+      void e
+    }
+  }
+
+  /** Leave the waiting room (or stop ringing) straight away, and let go of the microphone. */
+  function cancel() {
+    haptic('tap')
+    abort.current?.abort()
+    ringAbort.current?.abort()
+    ringing?.decline()
+    setRinging(null)
+    setCalling(null)
+    match.current?.close()
+    match.current = null
+    chain.current?.stop()
+    chain.current = null
+    lobby.current?.leave()
+    lobby.current = null
+    phone.current?.close()
+    phone.current = null
+    setOthers([])
+    setStage('setup')
+  }
+
+  async function openMic(): Promise<boolean> {
     try {
       chain.current = await openVoice(voice)
+      return true
     } catch {
-      setError('Bolder needs your microphone for calls. Allow it in your browser settings and try again.')
-      return
+      setNotice('Bolder needs your microphone for calls. Allow it in your browser settings and try again.')
+      return false
     }
-    setStage('searching')
-    const search = new AbortController()
-    abort.current = search
+  }
+
+  /** Ring someone in the waiting room. */
+  async function callThem(w: Waiting) {
+    if (!phone.current || calling) return
+    haptic('tap')
+    setNotice('')
+    setCalling(w)
+    const ring = new AbortController()
+    ringAbort.current = ring
     try {
-      const m = await findPartner({
-        topic, name: me.current, signal: search.signal,
-        iceServers: relay && relay !== 'checking' ? relay : [{ urls: 'stun:stun.l.google.com:19302' }],
-        relayOnly: !(localTest && !relay),
-      })
-      // Cancelled while a partner was being connected: let them go.
-      if (search.signal.aborted) { m.close(); return }
-      match.current = m
-      setPartner(m.partnerName)
-      m.onMessage(onMessage)
-      m.onClose(() => finish('The call ended.'))
+      const m = await phone.current.call(w.peerId, w.topic, ring.signal)
+      if (ring.signal.aborted) { m.close(); return }
+      await connect(m, w.topic)
+    } catch (e) {
+      if ((e as Error).name !== 'AbortError') setNotice((e as Error).message || 'Couldn’t reach them. Please try again.')
+    } finally {
+      setCalling(null)
+    }
+  }
+
+  function stopRinging() {
+    haptic('tap')
+    ringAbort.current?.abort()
+    setCalling(null)
+  }
+
+  async function pickUp() {
+    const call = ringing
+    if (!call) return
+    setRinging(null)
+    haptic('tap')
+    await connect(call.accept(), CALL_TOPICS.some((c) => c.id === call.topic) ? call.topic : topic)
+  }
+
+  function decline() {
+    ringing?.decline()
+    setRinging(null)
+  }
+
+  /** Both people said yes: start the audio and the recording. */
+  async function connect(m: Match, callTopic: string) {
+    match.current = m
+    phone.current?.setBusy(true)
+    lobby.current?.setVisible(false)
+    setTopic(callTopic)
+    setPartner(m.partnerName)
+    setStage('connecting')
+    m.onMessage(onMessage)
+    connectingTo.current = m
+    m.onClose(() => {
+      if (connectingTo.current === m) { // they left before the audio connected
+        connectingTo.current = null
+        chain.current?.stop()
+        chain.current = null
+        setNotice(`${m.partnerName} left before the call connected.`)
+        backToLobby()
+      } else finish('The call ended.')
+    })
+    if (!(await openMic()) || !chain.current) { m.send({ t: 'bye' }); m.close(); backToLobby(); return }
+    try {
       const remote = await Promise.race([
         m.startAudio(chain.current.outgoing),
-        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Found a partner, but the audio couldn’t connect. Please try again.')), 30_000)),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('The audio couldn’t connect. Please try again.')), 30_000)),
       ])
-      if (search.signal.aborted) return
+      if (connectingTo.current !== m || !chain.current) return
+      connectingTo.current = null
       if (audio.current) { audio.current.srcObject = remote; audio.current.play().catch(() => {}) }
       recordingId.current = uid()
       callId.current = m.callId
@@ -105,26 +211,21 @@ export function CallsScreen() {
       haptic('success')
       setStage('call')
     } catch (e) {
-      if (search.signal.aborted) return // cancel() has already tidied up
-      match.current?.close()
-      match.current = null
+      if (connectingTo.current !== m) return
+      connectingTo.current = null
+      m.close()
       chain.current?.stop()
       chain.current = null
-      if ((e as Error).name === 'AbortError') { setStage('setup'); return }
-      setError((e as Error).message || 'Couldn’t connect. Please try again.')
-      setStage('setup')
+      setNotice((e as Error).message)
+      backToLobby()
     }
   }
 
-  /** Stop looking straight away, whatever the search is waiting on, and let go of the microphone. */
-  function cancel() {
-    haptic('tap')
-    abort.current?.abort()
-    match.current?.close()
+  function backToLobby() {
     match.current = null
-    chain.current?.stop()
-    chain.current = null
-    setStage('setup')
+    phone.current?.setBusy(false)
+    lobby.current?.setVisible(true)
+    setStage(phone.current ? 'lobby' : 'setup')
   }
 
   function onMessage(m: CallMessage) {
@@ -224,12 +325,66 @@ export function CallsScreen() {
         </>
       )}
 
-      {stage === 'searching' && (
+      {stage === 'lobby' && (
+        <div className="stack">
+          <div className="stack-s">
+            <h1>Waiting room</h1>
+            <p className="muted small" role="status">{live
+              ? <>You’re online as <b>{me.current}</b>, practising {t.title.toLowerCase()}. Call someone below, or stay here and wait for a call.</>
+              : 'Joining the waiting room…'}</p>
+          </div>
+
+          {ringing && (
+            <Card className="stack-s" role="alertdialog" aria-label="Incoming call">
+              <p className="kicker">Incoming call</p>
+              <p className="bold" style={{ fontSize: 18 }}>{ringing.from} wants to practise {(callTopicById(ringing.topic)?.title ?? 'together').toLowerCase()} with you</p>
+              <div className="row">
+                <button className="btn btn-secondary" style={{ flex: 1 }} onClick={decline}>Decline</button>
+                <button className="btn btn-primary" style={{ flex: 1 }} onClick={pickUp}>Pick up</button>
+              </div>
+            </Card>
+          )}
+
+          {calling && (
+            <Card className="stack-s" role="status">
+              <div className="call-pulse" aria-hidden><span><Glyph e={callTopicById(calling.topic)?.icon ?? '📞'} /></span></div>
+              <p className="bold" style={{ textAlign: 'center' }}>Calling {calling.name}…</p>
+              <button className="btn btn-secondary" onClick={stopRinging}>Stop calling</button>
+            </Card>
+          )}
+
+          {notice && <p className="small" role="alert" style={{ color: 'var(--intense)' }}>{notice}</p>}
+
+          <h2 className="section-title">Online now</h2>
+          {live && others.length === 0 && (
+            <Card><p className="small muted">Nobody else is here right now. Stay on this screen: people appear here as they arrive, and you’ll see a Pick up button if someone calls you.</p></Card>
+          )}
+          <div className="stack-s">
+            {[...others].sort((a, b) => Number(b.topic === topic) - Number(a.topic === topic)).map((w) => {
+              const wt = callTopicById(w.topic)
+              return (
+                <Card key={w.peerId} className="row">
+                  <span className="icon-tile" aria-hidden><Glyph e={wt?.icon ?? '💬'} /></span>
+                  <span className="grow">
+                    <b>{w.name}</b>
+                    <span className="tiny" style={{ display: 'block', opacity: 0.8 }}>{wt?.title ?? 'Practising'}{w.topic === topic ? ' · same as you' : ''}</span>
+                  </span>
+                  <button className="btn btn-primary btn-compact" style={{ width: 'auto', flex: 'none', padding: '0 22px' }} disabled={!!calling || !!ringing} onClick={() => callThem(w)}>Call</button>
+                </Card>
+              )
+            })}
+          </div>
+
+          <button className="btn btn-secondary" onClick={cancel}>Leave the waiting room</button>
+        </div>
+      )}
+
+      {stage === 'connecting' && (
         <div className="stack" style={{ textAlign: 'center', paddingTop: 40 }}>
           <div className="call-pulse" aria-hidden><span><Glyph e={t.icon} /></span></div>
-          <h2>Looking for someone practising {t.title.toLowerCase()}…</h2>
-          <p className="muted small" role="status">This can take a minute. While you wait: you don’t have to sound confident. The other person is nervous too.</p>
-          <button className="btn btn-secondary" onClick={cancel}>Cancel</button>
+          <h2>Connecting to {partner}…</h2>
+          <p className="muted small" role="status">You don’t have to sound confident. They’re nervous too.</p>
+          <button className="btn btn-secondary" onClick={() => { const m = match.current; connectingTo.current = null; m?.send({ t: 'bye' }); m?.close(); chain.current?.stop(); chain.current = null; backToLobby() }}>Cancel</button>
         </div>
       )}
 
