@@ -10,6 +10,7 @@ import { findPartner, randomNickname, relayServers, type CallMessage, type Match
 import { KEEP_DAYS, deleteRecording, saveRecording, startRecording, uploadRecording, type Recording } from '../lib/calls/recordings'
 import { VOICE_MODES, openVoice, type VoiceChain, type VoiceMode } from '../lib/calls/voice'
 import { uid } from '../lib/util'
+import { getAccount } from '../lib/accounts'
 
 const REPORT_EMAIL = (import.meta.env.VITE_REPORT_EMAIL as string | undefined)?.trim() || ''
 const REASONS = ['Rude or hurtful', 'Sexual or inappropriate', 'Hate or harassment', 'Asked for personal details', 'Seemed under 18', 'Seemed in danger', 'Something else']
@@ -61,7 +62,9 @@ export function CallsScreen() {
 
   const t = callTopicById(topic)!
   // With accounts switched on, calls need a signed-in account so recordings and reports can be kept safely.
-  const needsAccount = cloudEnabled && isDemo()
+  const demo = isDemo()
+  const accountId = currentAccountId()
+  const needsAccount = cloudEnabled && (demo || !(accountId && getAccount(accountId)?.cloud))
   const canCall = !needsAccount && relay !== 'checking' && (relay !== null || localTest)
 
   async function start() {
@@ -183,7 +186,12 @@ export function CallsScreen() {
 
           <Card><RatingSlider label="How anxious do you feel about this call?" value={before} onChange={setBefore} low="Calm" high="Extreme" /></Card>
 
-          {needsAccount && <Card><p className="small"><b>Calls need an account.</b> Exit the demo and create a free account to call a practice partner.</p></Card>}
+          {needsAccount && (demo
+            ? <Card><p className="small"><b>Calls need an account.</b> Exit the demo and create a free account to call a practice partner.</p></Card>
+            : <Card className="stack-s">
+                <p className="small"><b>Confirm your email to call.</b> Calls are only for confirmed accounts, so they stay anonymous but accountable. It takes a minute in Settings.</p>
+                <button className="btn btn-secondary" onClick={() => push({ name: 'settings' })}>Confirm my email</button>
+              </Card>)}
           {!needsAccount && relay === null && (
             <Card className="stack-s">
               <p className="small"><b>Calls aren’t switched on yet.</b> They need the private call relay, which hasn’t been set up on this server.</p>

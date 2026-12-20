@@ -3,11 +3,11 @@ import { Card, Chip, Icon } from '../components/ui'
 import { ParticleHero } from '../components/Particles'
 import { InstallButton } from '../components/Install'
 import { createAccount, listAccounts } from '../lib/accounts'
-import { sendPasswordReset, setNewPassword, signIn, signInWithGoogle, signUp } from '../lib/cloud/account'
+import { confirmEmailCode, pendingEmail, sendEmailCode, sendPasswordReset, setNewPassword, signIn, signInWithGoogle, signUp } from '../lib/cloud/account'
 import { haptic } from '../lib/haptics'
 import { pop } from '../lib/nav'
 import { googleEnabled } from '../lib/cloud/client'
-import { currentAccountId, openAccount, startDemo } from '../lib/store'
+import { currentAccountId, getData, openAccount, startDemo } from '../lib/store'
 import { PrivacyPolicy } from './Privacy'
 
 type Mode = 'welcome' | 'signin' | 'signup' | 'forgot' | 'privacy'
@@ -153,27 +153,128 @@ function Field({ label, type = 'text', value, onChange, autoComplete, hint }: {
   )
 }
 
+/** The 6-digit code from the email. Digits only; phones offer it from the message. */
+export function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="field">
+      <label>
+        <span className="label" style={{ display: 'block', marginBottom: 6 }}>6-digit code</span>
+        <input className="input code-input" inputMode="numeric" autoComplete="one-time-code" value={value} maxLength={6}
+          onChange={(e) => onChange(e.target.value.replace(/\D/g, '').slice(0, 6))} />
+      </label>
+    </div>
+  )
+}
+
+/** Settings: confirm the email given when starting, which turns on backups and practice-partner calls. */
+export function EmailConfirmCard() {
+  const id = currentAccountId() ?? undefined
+  const pending = pendingEmail(id)
+  const [email, setEmail] = useState(pending?.email ?? '')
+  const [code, setCode] = useState('')
+  const [sent, setSent] = useState(!!pending?.sentAt)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+  // The email given at the start is used as is until they choose a different one.
+  const [fixed, setFixed] = useState(!!pending)
+  function changeEmail() {
+    setFixed(false); setSent(false); setCode(''); setNote(''); setError('')
+    localStorage.removeItem('bolder:pending-email')
+  }
+
+  async function send() {
+    if (!validEmail(email) || busy) return
+    setBusy(true); setError(''); setNote('')
+    const r = await sendEmailCode(email, { accountId: id, name: getData().profile.name })
+    setBusy(false)
+    if (r.error) setError(r.error)
+    else { setSent(true); setNote(`Code sent to ${email.trim()}.`) }
+  }
+  async function confirm() {
+    if (code.length !== 6 || busy) return
+    setBusy(true); setError('')
+    const r = await confirmEmailCode(email, code, id)
+    setBusy(false)
+    if (r.error) { haptic('soft'); setError(r.error) } else haptic('success')
+  }
+
+  return (
+    <div className="stack-s">
+      <span className="label">Confirm your email</span>
+      <p className="small muted">
+        {sent ? `Enter the 6-digit code we emailed to ${email.trim()}. ` : fixed ? `Send a code to ${email.trim()} to confirm it. ` : 'Add your email and we’ll send you a 6-digit code. '}
+        Confirming backs up your progress and turns on practice-partner calls.
+      </p>
+      {!fixed && !sent && <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />}
+      {sent && <CodeField value={code} onChange={setCode} />}
+      <ErrorText text={error} />
+      {note && !error && <p className="small" role="status" style={{ color: 'var(--success)' }}>{note}</p>}
+      {sent ? (
+        <>
+          <button className="btn btn-primary" onClick={confirm} disabled={code.length !== 6 || busy}>{busy ? 'Checking…' : 'Confirm'}</button>
+          <div className="row" style={{ gap: 18, flexWrap: 'wrap' }}>
+            <button className="link-btn" onClick={send} disabled={busy}>Send a new code</button>
+            <button className="link-btn" onClick={changeEmail}>Use a different email</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <button className="btn btn-primary" onClick={send} disabled={!validEmail(email) || busy}>{busy ? 'Sending…' : 'Send me a code'}</button>
+          {fixed && <button className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={changeEmail}>Use a different email</button>}
+        </>
+      )}
+    </div>
+  )
+}
+
 function ErrorText({ text }: { text: string }) {
   return text ? <p className="small" role="alert" style={{ color: 'var(--intense)' }}>{text}</p> : null
 }
 
-const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim())
+export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim())
 
 function SignIn({ onBack, onForgot, onSignUp }: { onBack: () => void; onForgot: () => void; onSignUp: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const ok = validEmail(email) && password.length > 0
+  // Accounts made from just an email have no password: they sign in with a code.
+  const [withCode, setWithCode] = useState(false)
+  const [codeSent, setCodeSent] = useState(false)
+  const [code, setCode] = useState('')
+  const ok = withCode ? validEmail(email) && (!codeSent || code.length === 6) : validEmail(email) && password.length > 0
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!ok || busy) return
     setBusy(true); setError('')
-    const r = await signIn(email, password)
+    const r = !withCode ? await signIn(email, password)
+      : codeSent ? await confirmEmailCode(email, code)
+      : await sendEmailCode(email, { newAccount: false })
     setBusy(false)
-    if (r.error) { haptic('soft'); setError(r.error) } else haptic('success')
+    if (r.error) { haptic('soft'); setError(r.error); return }
+    if (withCode && !codeSent) { setCodeSent(true); return }
+    haptic('success')
   }
+
+  if (withCode) return (
+    <form className="onboarding" onSubmit={submit}>
+      <div className="row-between"><button type="button" className="btn btn-ghost" onClick={() => { setWithCode(false); setCodeSent(false); setCode(''); setError('') }}>Back</button><span /></div>
+      <div className="content">
+        <h1>Welcome back</h1>
+        <p className="muted">{codeSent ? `Enter the 6-digit code we emailed to ${email.trim()}.` : 'We’ll email you a 6-digit code to sign in.'}</p>
+        <Card className="stack">
+          {codeSent ? <CodeField value={code} onChange={setCode} /> : <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" />}
+          <ErrorText text={error} />
+        </Card>
+        {codeSent && <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={() => { setCodeSent(false); setCode('') }}>Send a new code</button>}
+      </div>
+      <div className="stack-s">
+        <button className="btn btn-primary" type="submit" disabled={!ok || busy}>{busy ? (codeSent ? 'Checking…' : 'Sending…') : codeSent ? 'Sign in' : 'Email me a code'}</button>
+      </div>
+    </form>
+  )
 
   return (
     <form className="onboarding" onSubmit={submit}>
@@ -185,7 +286,10 @@ function SignIn({ onBack, onForgot, onSignUp }: { onBack: () => void; onForgot: 
           <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password" />
           <ErrorText text={error} />
         </Card>
-        <button type="button" className="link-btn" style={{ alignSelf: 'flex-start' }} onClick={onForgot}>Forgot your password?</button>
+        <div className="row" style={{ gap: 18, flexWrap: 'wrap' }}>
+          <button type="button" className="link-btn" onClick={() => { setWithCode(true); setError('') }}>Email me a code instead</button>
+          <button type="button" className="link-btn" onClick={onForgot}>Forgot your password?</button>
+        </div>
       </div>
       <div className="stack-s">
         <button className="btn btn-primary" type="submit" disabled={!ok || busy}>{busy ? 'Signing in…' : 'Sign in'}</button>

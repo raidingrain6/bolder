@@ -9,9 +9,9 @@ import { PROGRAMS } from '../content/programs'
 import { focusDomains } from '../lib/engines'
 import { closeAccount, currentAccountId, ensureTodayPlan, getData, refresh, saveFear, startProgram, update } from '../lib/store'
 import { getAccount, removeAccount, renameAccount } from '../lib/accounts'
-import { forceSignOut } from '../lib/cloud/account'
+import { forceSignOut, pendingEmail, rememberEmail, sendEmailCode } from '../lib/cloud/account'
 import { cloudEnabled } from '../lib/cloud/client'
-import { GoogleButton } from './CloudAuth'
+import { GoogleButton, validEmail } from './CloudAuth'
 import { GOALS, type Domain, type Goal } from '../lib/types'
 
 const PAGES = ['how', 'goals', 'baseline', 'fears', 'program', 'habit', 'ready'] as const
@@ -43,6 +43,7 @@ export function Onboarding() {
   const [programId, setProgramId] = useState<string | null>(null)
   const [programSuds, setProgramSuds] = useState(60)
   const [error, setError] = useState('')
+  const [email, setEmail] = useState(() => pendingEmail(currentAccountId())?.email ?? '')
 
   const id = PAGES[page]
   const accountId = currentAccountId()
@@ -62,6 +63,16 @@ export function Onboarding() {
     if (accountId && acc && !acc.demo && empty) removeAccount(accountId)
   }
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+
+  /** A new profile gives its email first: it's kept, and a code is sent in the background. */
+  async function start() {
+    if (guest && accountId) {
+      if (!validEmail(email)) return
+      rememberEmail(email, accountId)
+      void sendEmailCode(email, { accountId, name })
+    }
+    await finish()
+  }
 
   async function finish() {
     if (reminders) await requestNotificationPermission()
@@ -228,12 +239,21 @@ export function Onboarding() {
 
       {id === 'ready' ? (
         <div className="stack-s">
-          <button className="btn btn-primary" onClick={finish} data-testid="finish-onboarding">Start my first day</button>
+          {guest && (
+            <div className="field">
+              <label>
+                <span className="label" style={{ display: 'block', marginBottom: 6 }}>Your email</span>
+                <input className="input" type="email" value={email} autoComplete="email" autoCapitalize="none" spellCheck={false}
+                  onChange={(e) => setEmail(e.target.value)} data-testid="onboarding-email" />
+              </label>
+              <span className="hint">We’ll email you a 6-digit code. Confirm it in Settings whenever you like to back up your progress and turn on practice calls.</span>
+            </div>
+          )}
+          <button className="btn btn-primary" onClick={start} disabled={guest && !validEmail(email)} data-testid="finish-onboarding">Start my first day</button>
           {guest && (
             <>
-              <GoogleButton importFrom={accountId ?? undefined} before={finish} onError={setError} label="Start and back up with Google" />
+              <GoogleButton importFrom={accountId ?? undefined} before={finish} onError={setError} label="Start with Google instead" />
               {error && <p className="small" role="alert" style={{ color: 'var(--intense)' }}>{error}</p>}
-              <p className="tiny faint" style={{ textAlign: 'center' }}>No account needed. You can back up later in Settings.</p>
             </>
           )}
         </div>

@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
 import { PublicPrivacyPage } from './screens/Privacy.tsx'
-import { DesktopFrame, wantsFrame } from './components/DesktopFrame.tsx'
+import { DesktopFrame, PhoneViewButton, wantsFrame, wantsFullWindow } from './components/DesktopFrame.tsx'
 
 // Inside the desktop phone frame, scrollbars are hidden as they would be on a phone.
 if (window.top !== window.self) document.documentElement.classList.add('in-frame')
@@ -21,6 +21,6 @@ if (import.meta.env.DEV && 'serviceWorker' in navigator) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {location.pathname.replace(/\/$/, '') === '/privacy' ? <PublicPrivacyPage /> : wantsFrame() ? <DesktopFrame /> : <App />}
+    {location.pathname.replace(/\/$/, '') === '/privacy' ? <PublicPrivacyPage /> : wantsFrame() ? <DesktopFrame /> : <>{wantsFullWindow() && <PhoneViewButton />}<App /></>}
   </StrictMode>,
 )

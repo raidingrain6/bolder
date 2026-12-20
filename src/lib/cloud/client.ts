@@ -39,6 +39,8 @@ export function friendlyAuthError(message: string): string {
   if (m.includes('email not confirmed')) return 'Please confirm your email first. Check your inbox for the link.'
   if (m.includes('already registered') || m.includes('already been registered')) return 'There’s already an account with that email. Try signing in.'
   if (m.includes('password should be') || m.includes('weak')) return 'Please choose a longer password (at least 8 characters).'
+  if (m.includes('token has expired') || m.includes('otp') || m.includes('invalid token')) return 'That code didn’t work. Check it, or send yourself a new one.'
+  if (m.includes('signups not allowed') || m.includes('user not found')) return 'There’s no account with that email yet.'
   if (m.includes('rate limit') || m.includes('too many')) return 'Too many tries. Please wait a few minutes and try again.'
   if (m.includes('fetch') || m.includes('network')) return 'Couldn’t reach the server. Check your connection and try again.'
   return message

@@ -30,10 +30,14 @@ async function openFromSession(session: Session): Promise<void> {
 
   // Bring in a profile from this phone, if the person chose one while creating their account.
   const importFrom = localStorage.getItem(IMPORT_KEY)
+  // The phone-only profile whose data just moved into the account: removed once the account is open.
+  let leftover: string | null = null
   if (importFrom && !readStoredData(user.id)) {
     const raw = localStorage.getItem(dataKey(importFrom))
     if (raw) localStorage.setItem(dataKey(user.id), raw)
     localStorage.removeItem(IMPORT_KEY)
+    const old = getAccount(importFrom)
+    if (raw && old && !old.cloud && !old.demo && importFrom !== user.id) leftover = importFrom
   }
 
   if (readStoredData(user.id)) {
@@ -45,6 +49,7 @@ async function openFromSession(session: Session): Promise<void> {
     await Promise.race([pull(user.id), new Promise((r) => setTimeout(r, 8000))])
     openAccount(user.id)
   }
+  if (leftover) removeAccount(leftover)
   if (name && !getData().profile.name) updateProfile({ name })
 }
 
@@ -74,6 +79,54 @@ export async function signUp(name: string, email: string, password: string, impo
   const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: redirectTo(), data: { name: name.trim() } } })
   if (error) return { error: friendlyAuthError(error.message) }
   return { needsConfirm: !data.session }
+}
+
+// ---------------------------------------------------------------------------
+// Email codes: an account from just an email. People give their email when they
+// start; Bolder sends a 6-digit code and they confirm it in Settings when they like.
+// ---------------------------------------------------------------------------
+
+const PENDING_KEY = 'bolder:pending-email'
+export interface PendingEmail { email: string; accountId: string; sentAt?: string }
+
+/** The email this phone-only profile gave at sign-up and hasn't confirmed yet. */
+export function pendingEmail(accountId: string | null | undefined): PendingEmail | null {
+  try {
+    const p = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as PendingEmail | null
+    return p && accountId && p.accountId === accountId ? p : null
+  } catch {
+    return null
+  }
+}
+
+export function rememberEmail(email: string, accountId: string): void {
+  localStorage.setItem(PENDING_KEY, JSON.stringify({ email: email.trim(), accountId }))
+}
+
+/** Email a 6-digit code. `newAccount: false` only signs in people who already have one. */
+export async function sendEmailCode(email: string, opts: { accountId?: string; name?: string; newAccount?: boolean } = {}): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
+  const { error } = await supabase.auth.signInWithOtp({
+    email: email.trim(),
+    options: { shouldCreateUser: opts.newAccount ?? true, emailRedirectTo: redirectTo(), data: opts.name?.trim() ? { name: opts.name.trim() } : undefined },
+  })
+  if (error) return { error: friendlyAuthError(error.message) }
+  if (opts.accountId) localStorage.setItem(PENDING_KEY, JSON.stringify({ email: email.trim(), accountId: opts.accountId, sentAt: new Date().toISOString() }))
+  return {}
+}
+
+/** Check the code. Signed in, the profile from `importFrom` moves into the account. */
+export async function confirmEmailCode(email: string, code: string, importFrom?: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
+  if (importFrom) localStorage.setItem(IMPORT_KEY, importFrom)
+  else localStorage.removeItem(IMPORT_KEY)
+  const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.replace(/\s/g, ''), type: 'email' })
+  if (error) {
+    localStorage.removeItem(IMPORT_KEY)
+    return { error: friendlyAuthError(error.message) }
+  }
+  localStorage.removeItem(PENDING_KEY)
+  return {}
 }
 
 /**
