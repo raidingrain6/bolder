@@ -170,6 +170,7 @@ function Breathing({ tool, voice }: { tool: CalmTool; voice: boolean }) {
   const [running, setRunning] = useState(false)
   const [intro, setIntro] = useState(false)
   const introPlayed = useRef(false)
+  const paused = useRef(false)
   const script = voiceScript(tool.id)
   const [i, setI] = useState(0) // phase counter across rounds
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -189,12 +190,14 @@ function Breathing({ tool, voice }: { tool: CalmTool; voice: boolean }) {
 
   /** With the voice on, the first start is introduced before the counting begins. */
   const toggle = () => {
-    if (running || intro) { stopVoice(); setRunning(false); setIntro(false); return }
+    if (running || intro) { paused.current = true; stopVoice(); setRunning(false); setIntro(false); return }
     if (voice && script?.intro && !introPlayed.current) {
       unlockVoice()
       introPlayed.current = true
+      paused.current = false
       setIntro(true)
-      void playClip(tool.id, 'intro').then((ok) => { setIntro(false); if (ok) setRunning(true) })
+      // If the intro can't play (offline, audio blocked), start the breathing anyway, unless they paused.
+      void playClip(tool.id, 'intro').then(() => { setIntro(false); if (!paused.current) setRunning(true) })
       return
     }
     setRunning(true)

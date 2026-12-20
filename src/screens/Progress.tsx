@@ -177,9 +177,9 @@ function TreeCard() {
           <span className="small muted" style={{ textAlign: 'right' }}>{stage.blurb}</span>
         </div>
         <div className="tree-stats">
-          <span><b>{tree.leaves}</b> blossoms</span>
+          <span><b>{tree.leaves}</b> {tree.leaves === 1 ? 'blossom' : 'blossoms'}</span>
           <span><b>{tree.glowingLeaves}</b> glowing</span>
-          <span><b>{tree.orbs}</b> lanterns</span>
+          <span><b>{tree.orbs}</b> {tree.orbs === 1 ? 'lantern' : 'lanterns'}</span>
         </div>
         {tree.next ? (
           <div className="stack-s">

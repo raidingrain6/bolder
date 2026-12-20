@@ -1,5 +1,7 @@
 # Bolder: build social confidence, one small step at a time
 
+**Live: [getbolder.app](https://getbolder.app)**. Open it on a phone, or on a computer where it runs inside a phone frame. Tap **Just look around** to try it with sample data, no account needed.
+
 Bolder is an installable phone app (PWA) for people with shyness, social anxiety and fear of judgment. It turns the methods with the strongest research behind them (CBT for social anxiety, graded exposure, ACT, self-compassion) into a short daily practice: one lesson, one real-world challenge, one reflection, one confidence exercise and one conversation prompt.
 
 > **Bolder is a self-help tool, not therapy.** It can't diagnose or treat any condition, and it never promises that anxiety will disappear. If anxiety seriously affects your life, please talk to a doctor or psychologist. Individual CBT for social anxiety is a first-line treatment (NICE CG159).

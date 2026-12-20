@@ -73,7 +73,7 @@ function LadderView() {
                 const count = doneRefs.get(ladderRef(c.id)) ?? 0
                 return (
                   <button key={c.id} className="plan-row" onClick={() => push({ name: 'challenge', ref: ladderRef(c.id) })}
-                    aria-label={`${c.title}${count ? `, done ${count} times` : ''}`}>
+                    aria-label={`${c.title}${count ? `, done ${count} ${count === 1 ? 'time' : 'times'}` : ''}`}>
                     <span className="icon-tile" aria-hidden><Glyph e={DOMAINS[c.domain].icon} /></span>
                     <span className="grow">{c.title}{c.mishap && <span className="tiny faint"> · mishap test</span>}</span>
                     {count > 0 ? <Tag color="var(--success)">✓ {count}</Tag> : <Icon name="chevron" size={18} />}
