@@ -553,3 +553,7 @@ button.tree-card { cursor: pointer; }
 .voice-quiet[aria-pressed='true'] { color: var(--accent); opacity: 1; }
 .in-frame, .in-frame * { scrollbar-width: none; }
 .in-frame ::-webkit-scrollbar { display: none; }
+
+/* Google's own sign-in button: centred, at the width of the app's other buttons */
+.google-id { display: flex; flex-direction: column; gap: 8px; }
+.google-id-btn { display: flex; justify-content: center; min-height: 44px; color-scheme: normal; }

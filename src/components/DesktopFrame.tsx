@@ -84,7 +84,7 @@ export function DesktopFrame() {
       </aside>
       <div className="desk-phone" style={{ width: w, height: h }}>
         <div className="desk-bezel" style={{ transform: `scale(${scale})` }}>
-          <iframe src={src} title="Bolder" allow="microphone; autoplay; clipboard-write" />
+          <iframe src={src} title="Bolder" allow="microphone; autoplay; clipboard-write; identity-credentials-get" />
         </div>
       </div>
     </div>

@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { Page } from '../components/ui'
 import { KEEP_DAYS } from '../lib/calls/recordings'
 
-const CONTACT = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim()
+const CONTACT = (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || 'hello@getbolder.app'
 export const POLICY_DATE = '20 December 2026'
 
 /**

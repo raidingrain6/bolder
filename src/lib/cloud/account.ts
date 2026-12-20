@@ -164,6 +164,16 @@ export async function signInWithGoogle(importFrom?: string): Promise<{ error?: s
   return error ? { error: friendlyAuthError(error.message) } : {}
 }
 
+/** Sign in with the ID token from Google's own button (see googleId.ts). */
+export async function signInWithGoogleToken(token: string, nonce: string, importFrom?: string): Promise<{ error?: string }> {
+  if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
+  if (importFrom) localStorage.setItem(IMPORT_KEY, importFrom)
+  else localStorage.removeItem(IMPORT_KEY)
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token, nonce })
+  if (error) localStorage.removeItem(IMPORT_KEY)
+  return error ? { error: friendlyAuthError(error.message) } : {}
+}
+
 export async function signIn(email: string, password: string): Promise<{ error?: string }> {
   if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })

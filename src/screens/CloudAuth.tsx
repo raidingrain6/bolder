@@ -1,12 +1,13 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Card, Chip } from '../components/ui'
 import { ParticleHero } from '../components/Particles'
 import { InstallButton } from '../components/Install'
 import { createAccount, listAccounts } from '../lib/accounts'
-import { confirmEmailCode, confirmSignUpCode, pendingEmail, resendSignUpCode, sendEmailCode, sendPasswordReset, setNewPassword, signIn, signInWithGoogle, signUp } from '../lib/cloud/account'
+import { confirmEmailCode, confirmSignUpCode, pendingEmail, resendSignUpCode, signInWithGoogleToken, sendEmailCode, sendPasswordReset, setNewPassword, signIn, signInWithGoogle, signUp } from '../lib/cloud/account'
 import { haptic } from '../lib/haptics'
 import { pop } from '../lib/nav'
 import { googleEnabled } from '../lib/cloud/client'
+import { googleClientId, loadGoogleId, makeNonce } from '../lib/cloud/googleId'
 import { currentAccountId, getData, openAccount, startDemo } from '../lib/store'
 import { PrivacyPolicy } from './Privacy'
 
@@ -92,6 +93,7 @@ export function GoogleButton({ importFrom, onError, before, label = 'Continue wi
 }) {
   const [busy, setBusy] = useState(false)
   if (!googleEnabled) return null
+  if (googleClientId) return <GoogleIdButton importFrom={importFrom} onError={onError} before={before} label={label} />
   return (
     <button type="button" className="btn btn-glass" disabled={busy} data-testid="google" onClick={async () => {
       haptic('tap'); setBusy(true); onError('')
@@ -101,6 +103,61 @@ export function GoogleButton({ importFrom, onError, before, label = 'Continue wi
     }}>
       {GOOGLE_G} {busy ? 'Opening Google…' : label}
     </button>
+  )
+}
+
+/**
+ * Google's own button, drawn by Google. Its sign-in window names getbolder.app (not the
+ * account provider's address), and nobody leaves the app: the result comes straight back.
+ */
+function GoogleIdButton({ importFrom, onError, before, label }: {
+  importFrom?: string; onError: (msg: string) => void; before?: () => void | Promise<void>; label: string
+}) {
+  const box = useRef<HTMLDivElement>(null)
+  const [busy, setBusy] = useState(false)
+  // Kept current so Google's callback always sees the latest props.
+  const props = useRef({ importFrom, onError, before })
+  props.current = { importFrom, onError, before }
+
+  useEffect(() => {
+    let gone = false
+    void (async () => {
+      try {
+        const [api, nonce] = await Promise.all([loadGoogleId(), makeNonce()])
+        if (gone || !box.current) return
+        api.initialize({
+          client_id: googleClientId,
+          nonce: nonce.hashed,
+          ux_mode: 'popup',
+          use_fedcm_for_button: true,
+          callback: async ({ credential }) => {
+            const p = props.current
+            haptic('tap'); setBusy(true); p.onError('')
+            await p.before?.()
+            const r = await signInWithGoogleToken(credential, nonce.raw, p.importFrom)
+            setBusy(false)
+            if (r.error) p.onError(r.error)
+          },
+        })
+        box.current.replaceChildren()
+        api.renderButton(box.current, {
+          type: 'standard', theme: 'filled_black', size: 'large', shape: 'pill',
+          text: /start|continue/i.test(label) ? 'continue_with' : 'signin_with',
+          width: Math.min(400, Math.round(box.current.getBoundingClientRect().width) || 320),
+          logo_alignment: 'center',
+        })
+      } catch (e) {
+        if (!gone) props.current.onError(e instanceof Error ? e.message : 'Google sign-in didn’t load.')
+      }
+    })()
+    return () => { gone = true }
+  }, [label])
+
+  return (
+    <div className="google-id" data-testid="google" aria-busy={busy}>
+      <div ref={box} className="google-id-btn" />
+      {busy && <p className="small faint" role="status" style={{ textAlign: 'center' }}>Signing you in…</p>}
+    </div>
   )
 }
 
