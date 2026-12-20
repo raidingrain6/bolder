@@ -13,7 +13,10 @@ import { authHeader } from '../cloud/client'
 
 const PREFIX = 'bolder-practice-v1-'
 const ROOMS = 6
-const KNOCK_TIMEOUT_MS = 4000
+/** How long to wait for a room that exists to answer. Connecting through the relay can take a while on a phone. */
+const KNOCK_TIMEOUT_MS = 15000
+/** While waiting in a room, how often to look for someone waiting in a lower room. */
+const RECHECK_MS = 6000
 
 export type CallMessage =
   | { t: 'knock'; name: string }
@@ -46,7 +49,18 @@ export interface FindOptions {
 }
 
 const room = (topic: string, n: number) => `${PREFIX}${topic}-${n}`
-const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const cancelled = () => new DOMException('Cancelled', 'AbortError')
+
+/** Rejects as soon as the search is cancelled, so nothing waits on a slow server after Cancel. */
+function abortable<T>(work: Promise<T>, signal: AbortSignal, cleanup?: (v: T) => void): Promise<T> {
+  if (signal.aborted) { work.then((v) => cleanup?.(v), () => {}); return Promise.reject(cancelled()) }
+  return new Promise((resolve, reject) => {
+    const onAbort = () => { work.then((v) => cleanup?.(v), () => {}); reject(cancelled()) }
+    signal.addEventListener('abort', onAbort, { once: true })
+    work.then((v) => { signal.removeEventListener('abort', onAbort); if (signal.aborted) cleanup?.(v); else resolve(v) },
+      (e) => { signal.removeEventListener('abort', onAbort); reject(signal.aborted ? cancelled() : e) })
+  })
+}
 
 function peerOptions(o: FindOptions): PeerOptions {
   return { debug: 0, config: { iceServers: o.iceServers, iceTransportPolicy: o.relayOnly ? 'relay' : 'all' } }
@@ -61,7 +75,11 @@ function openPeer(id: string | undefined, o: FindOptions): Promise<Peer> {
   })
 }
 
-function wrap(peer: Peer, conn: DataConnection, partnerName: string, isHost: boolean, callId: string): Match {
+/**
+ * `early` holds audio calls that arrived before the match was made: the host starts the call over the
+ * signalling server, which can beat its "welcome" message coming through the slower relay.
+ */
+function wrap(peer: Peer, conn: DataConnection, partnerName: string, isHost: boolean, callId: string, early: MediaConnection[] = []): Match {
   const handlers: ((m: CallMessage) => void)[] = []
   const closers: (() => void)[] = []
   let media: MediaConnection | null = null
@@ -87,7 +105,17 @@ function wrap(peer: Peer, conn: DataConnection, partnerName: string, isHost: boo
         c.on('close', close)
       }
       if (isHost) take(peer.call(conn.peer, outgoing))
-      else peer.on('call', (c) => { if (c.peer === conn.peer) { c.answer(outgoing); take(c) } else c.close() })
+      else {
+        let answered = false
+        const answer = (c: MediaConnection) => {
+          if (c.peer !== conn.peer || answered) { c.close(); return }
+          answered = true
+          c.answer(outgoing)
+          take(c)
+        }
+        early.splice(0).forEach(answer)
+        peer.on('call', answer)
+      }
     }),
     send: (m) => { if (conn.open) conn.send(m) },
     onMessage: (cb) => { handlers.push(cb) },
@@ -96,45 +124,75 @@ function wrap(peer: Peer, conn: DataConnection, partnerName: string, isHost: boo
   }
 }
 
-/** Knock on every room of this topic. Resolves with a match, or null if nobody is waiting. */
-async function knock(o: FindOptions): Promise<Match | null> {
-  const peer = await openPeer(undefined, o)
+/**
+ * Knock on rooms of this topic (all of them, or only those below `below`). Resolves with a match, or null
+ * if nobody is waiting. Empty rooms answer "peer-unavailable" at once; rooms with someone in them get the
+ * full timeout, because setting up a connection through the relay can take several seconds.
+ */
+async function knock(o: FindOptions, below = ROOMS): Promise<Match | null> {
+  if (below <= 0) return null
+  const peer = await abortable(openPeer(undefined, o), o.signal, (p) => p.destroy())
+  // Keep any audio call that arrives before the match is made (see wrap).
+  const early: MediaConnection[] = []
+  const keep = (c: MediaConnection) => { early.push(c) }
+  peer.on('call', keep)
   return new Promise((resolve) => {
     let done = false
     const conns: DataConnection[] = []
+    const pending = new Set<string>()
+    let timer = 0
+    const safely = (f: () => void) => { try { f() } catch { /* already closed by the server */ } }
     const finish = (m: Match | null) => {
       if (done) return
       done = true
-      clearTimeout(timer)
-      conns.forEach((c) => c.close())
-      if (!m) peer.destroy()
-      resolve(m)
+      window.clearTimeout(timer)
+      o.signal.removeEventListener('abort', onAbort)
+      resolve(m) // first: tidying up below must never keep the search waiting
+      conns.forEach((c) => safely(() => c.close()))
+      if (!m) safely(() => peer.destroy())
     }
-    peer.on('error', () => {}) // unanswered rooms report "peer-unavailable"; that's expected
-    for (let n = 0; n < ROOMS; n++) {
-      const c = peer.connect(room(o.topic, n), { reliable: true })
+    const onAbort = () => finish(null)
+    const gone = (id: string) => { pending.delete(id); if (!pending.size) finish(null) }
+    // An empty room reports "Could not connect to peer <id>"; that's expected.
+    peer.on('error', (e) => {
+      const id = /peer (\S+)$/.exec(String((e as Error).message ?? ''))?.[1]
+      if (id && pending.has(id)) gone(id)
+    })
+    for (let n = 0; n < below; n++) {
+      const id = room(o.topic, n)
+      pending.add(id)
+      const c = peer.connect(id, { reliable: true })
       conns.push(c)
       c.on('open', () => c.send({ t: 'knock', name: o.name } satisfies CallMessage))
       c.on('data', (d) => {
         const m = d as CallMessage
         if (m.t === 'welcome' && !done) {
-          conns.forEach((x) => { if (x !== c) x.close() })
           done = true
-          clearTimeout(timer)
-          resolve(wrap(peer, c, m.name, false, String(m.callId ?? '').slice(0, 64)))
-        } else c.close()
+          window.clearTimeout(timer)
+          o.signal.removeEventListener('abort', onAbort)
+          peer.off('call', keep)
+          resolve(wrap(peer, c, m.name, false, String(m.callId ?? '').slice(0, 64), early))
+          conns.forEach((x) => { if (x !== c) safely(() => x.close()) })
+        } else if (m.t === 'busy') { safely(() => c.close()); gone(id) }
       })
+      c.on('error', () => gone(id))
     }
-    const timer = setTimeout(() => finish(null), KNOCK_TIMEOUT_MS)
-    o.signal.addEventListener('abort', () => finish(null))
+    timer = window.setTimeout(() => finish(null), KNOCK_TIMEOUT_MS)
+    o.signal.addEventListener('abort', onAbort)
   })
 }
 
-/** Take the first free room and wait for someone to knock. */
+/**
+ * Take the first free room and wait for someone to knock. While waiting, keep checking the rooms below
+ * ours: if two people both ended up waiting (each missed the other), the one in the higher room joins the
+ * lower one. Only higher rooms look downwards, so two waiting people never knock on each other at once.
+ */
 async function host(o: FindOptions): Promise<Match> {
   let peer: Peer | null = null
+  let mine = -1
   for (let n = 0; n < ROOMS && !peer; n++) {
-    try { peer = await openPeer(room(o.topic, n), o) } catch (e) {
+    if (o.signal.aborted) throw cancelled()
+    try { peer = await abortable(openPeer(room(o.topic, n), o), o.signal, (p) => p.destroy()); mine = n } catch (e) {
       if ((e as { type?: string }).type !== 'unavailable-id') throw e
     }
   }
@@ -142,14 +200,31 @@ async function host(o: FindOptions): Promise<Match> {
   const p = peer
   return new Promise((resolve, reject) => {
     let matched = false
-    o.signal.addEventListener('abort', () => { if (!matched) { p.destroy(); reject(new DOMException('Cancelled', 'AbortError')) } })
-    p.on('error', (e) => { if (!matched && (e as { type?: string }).type !== 'peer-unavailable') { p.destroy(); reject(e) } })
+    let recheck = 0
+    const stop = () => { window.clearTimeout(recheck); o.signal.removeEventListener('abort', onAbort) }
+    const onAbort = () => { if (!matched) { stop(); p.destroy(); reject(cancelled()) } }
+    o.signal.addEventListener('abort', onAbort)
+    if (o.signal.aborted) { onAbort(); return }
+    const lookBelow = () => {
+      if (matched || o.signal.aborted || mine === 0) return
+      knock(o, mine).then((m) => {
+        if (!m) { if (!matched) recheck = window.setTimeout(lookBelow, RECHECK_MS); return }
+        if (matched) { m.close(); return }
+        matched = true
+        stop()
+        p.destroy()
+        resolve(m)
+      }, () => { if (!matched && !o.signal.aborted) recheck = window.setTimeout(lookBelow, RECHECK_MS) })
+    }
+    recheck = window.setTimeout(lookBelow, RECHECK_MS)
+    p.on('error', (e) => { if (!matched && (e as { type?: string }).type !== 'peer-unavailable') { stop(); p.destroy(); reject(e) } })
     p.on('connection', (c) => {
       c.on('data', (d) => {
         const m = d as CallMessage
         if (m.t !== 'knock') return
         if (matched) { c.send({ t: 'busy' } satisfies CallMessage); setTimeout(() => c.close(), 200); return }
         matched = true
+        stop()
         const callId = crypto.randomUUID()
         c.send({ t: 'welcome', name: o.name, callId } satisfies CallMessage)
         resolve(wrap(p, c, m.name, true, callId))
@@ -159,13 +234,11 @@ async function host(o: FindOptions): Promise<Match> {
 }
 
 export async function findPartner(o: FindOptions): Promise<Match> {
-  const first = await knock(o)
-  if (first) return first
-  // A short random pause, then one more look, so two people searching at once still find each other.
-  await wait(300 + Math.random() * 1500)
-  if (o.signal.aborted) throw new DOMException('Cancelled', 'AbortError')
-  const second = await knock(o)
-  if (second) return second
+  // Look once for someone waiting; if nobody is, wait in a room. Two people who start at the same moment
+  // both end up waiting, and the one in the higher room then finds the other (see host).
+  const found = await knock(o)
+  if (found) return found
+  if (o.signal.aborted) throw cancelled()
   return host(o)
 }
 
@@ -187,3 +260,4 @@ export function randomNickname(): string {
   const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)]
   return `${pick(ADJECTIVES)} ${pick(ANIMALS)}`
 }
+

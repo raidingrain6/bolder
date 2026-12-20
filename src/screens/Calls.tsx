@@ -77,18 +77,25 @@ export function CallsScreen() {
       return
     }
     setStage('searching')
-    abort.current = new AbortController()
+    const search = new AbortController()
+    abort.current = search
     try {
       const m = await findPartner({
-        topic, name: me.current, signal: abort.current.signal,
+        topic, name: me.current, signal: search.signal,
         iceServers: relay && relay !== 'checking' ? relay : [{ urls: 'stun:stun.l.google.com:19302' }],
         relayOnly: !(localTest && !relay),
       })
+      // Cancelled while a partner was being connected: let them go.
+      if (search.signal.aborted) { m.close(); return }
       match.current = m
       setPartner(m.partnerName)
       m.onMessage(onMessage)
       m.onClose(() => finish('The call ended.'))
-      const remote = await m.startAudio(chain.current.outgoing)
+      const remote = await Promise.race([
+        m.startAudio(chain.current.outgoing),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Found a partner, but the audio couldn’t connect. Please try again.')), 30_000)),
+      ])
+      if (search.signal.aborted) return
       if (audio.current) { audio.current.srcObject = remote; audio.current.play().catch(() => {}) }
       recordingId.current = uid()
       callId.current = m.callId
@@ -98,12 +105,26 @@ export function CallsScreen() {
       haptic('success')
       setStage('call')
     } catch (e) {
+      if (search.signal.aborted) return // cancel() has already tidied up
+      match.current?.close()
+      match.current = null
       chain.current?.stop()
       chain.current = null
       if ((e as Error).name === 'AbortError') { setStage('setup'); return }
       setError((e as Error).message || 'Couldn’t connect. Please try again.')
       setStage('setup')
     }
+  }
+
+  /** Stop looking straight away, whatever the search is waiting on, and let go of the microphone. */
+  function cancel() {
+    haptic('tap')
+    abort.current?.abort()
+    match.current?.close()
+    match.current = null
+    chain.current?.stop()
+    chain.current = null
+    setStage('setup')
   }
 
   function onMessage(m: CallMessage) {
@@ -208,7 +229,7 @@ export function CallsScreen() {
           <div className="call-pulse" aria-hidden><span><Glyph e={t.icon} /></span></div>
           <h2>Looking for someone practising {t.title.toLowerCase()}…</h2>
           <p className="muted small" role="status">This can take a minute. While you wait: you don’t have to sound confident. The other person is nervous too.</p>
-          <button className="btn btn-secondary" onClick={() => abort.current?.abort()}>Cancel</button>
+          <button className="btn btn-secondary" onClick={cancel}>Cancel</button>
         </div>
       )}
 
