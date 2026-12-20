@@ -8,8 +8,8 @@ import QRCode from 'qrcode'
 const PHONE_W = 390
 const PHONE_H = 844
 const BEZEL = 14
-/** The address the QR code opens. A phone can't reach this computer's localhost, so local testing points it at the live site. */
-const PHONE_URL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? 'https://bolder-gold.vercel.app' : location.origin
+/** The address the QR code opens: always the app's own domain (a phone can't reach localhost, and it's the address to remember). */
+const PHONE_URL = 'https://getbolder.app'
 
 /** True when this page should show the phone frame instead of the app itself. */
 export function wantsFrame(): boolean {

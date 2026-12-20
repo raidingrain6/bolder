@@ -64,7 +64,7 @@ export function PrivacyScreen() {
   return <Page title="Privacy"><PrivacyPolicy /></Page>
 }
 
-/** The policy on its own public page (bolder-gold.vercel.app/privacy), for links from outside the app. */
+/** The policy on its own public page (getbolder.app/privacy), for links from outside the app. */
 export function PublicPrivacyPage() {
   useEffect(() => { document.title = 'Privacy policy · Bolder' }, [])
   return (
