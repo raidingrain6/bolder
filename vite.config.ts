@@ -57,8 +57,8 @@ export default defineConfig(({ mode }) => {
           name: 'Bolder: Social Confidence',
           short_name: 'Bolder',
           description: 'Build social confidence one small step at a time, with CBT-based practice.',
-          theme_color: '#b5385f',
-          background_color: '#f7f3ef',
+          theme_color: '#0f0a0f',
+          background_color: '#0f0a0f',
           display: 'standalone',
           orientation: 'portrait',
           start_url: '/',
@@ -72,6 +72,8 @@ export default defineConfig(({ mode }) => {
         workbox: {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest,woff2}'],
           navigateFallbackDenylist: [/^\/api\//],
+          // Voice guide clips: fetched the first time they're played, then kept for offline use.
+          runtimeCaching: [{ urlPattern: /\/voice\/.*\.mp3$/, handler: 'CacheFirst', options: { cacheName: 'voice', expiration: { maxEntries: 120 }, rangeRequests: true } }],
         },
       }),
     ],

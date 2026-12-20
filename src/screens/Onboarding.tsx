@@ -7,8 +7,9 @@ import { push } from '../lib/nav'
 import { requestNotificationPermission, scheduleReminderCheck } from '../lib/reminders'
 import { PROGRAMS } from '../content/programs'
 import { focusDomains } from '../lib/engines'
-import { currentAccountId, ensureTodayPlan, getData, refresh, saveFear, startProgram, update } from '../lib/store'
-import { getAccount, renameAccount } from '../lib/accounts'
+import { closeAccount, currentAccountId, ensureTodayPlan, getData, refresh, saveFear, startProgram, update } from '../lib/store'
+import { getAccount, removeAccount, renameAccount } from '../lib/accounts'
+import { forceSignOut } from '../lib/cloud/account'
 import { cloudEnabled } from '../lib/cloud/client'
 import { GoogleButton } from './CloudAuth'
 import { GOALS, type Domain, type Goal } from '../lib/types'
@@ -50,7 +51,16 @@ export function Onboarding() {
   // Optional pages say “Skip” until something is chosen, so it’s clear nothing is required.
   const skippable = (id === 'fears' && fears.length === 0) || (id === 'program' && !programId) || (id === 'habit' && !anchor.trim() && !reminders && !name.trim())
   const next = () => { haptic('tap'); setPage((p) => Math.min(p + 1, PAGES.length - 1)); window.scrollTo({ top: 0 }) }
-  const back = () => { haptic('tap'); setPage((p) => Math.max(p - 1, 0)) }
+  const back = () => { haptic('tap'); setPage((p) => Math.max(p - 1, 0)); window.scrollTo({ top: 0 }) }
+  /** Back from the first page returns to the welcome screen. A profile that never finished setup is empty, so it's thrown away. */
+  const leave = () => {
+    haptic('tap')
+    const acc = accountId ? getAccount(accountId) : undefined
+    if (acc?.cloud) { void forceSignOut(); return }
+    const empty = !getData().onboarded
+    closeAccount()
+    if (accountId && acc && !acc.demo && empty) removeAccount(accountId)
+  }
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
   async function finish() {
@@ -79,7 +89,7 @@ export function Onboarding() {
   return (
     <div className="onboarding onboarding-flow">
       <div className="row-between">
-        {page > 0 ? <button className="icon-btn" onClick={back} aria-label="Back"><Icon name="back" /></button> : <span style={{ width: 44 }} />}
+        <button className="icon-btn" onClick={page > 0 ? back : leave} aria-label={page > 0 ? 'Back' : 'Back to the start'}><Icon name="back" /></button>
         <div className="progress-steps" role="progressbar" aria-label="Setup progress" aria-valuemin={1} aria-valuemax={PAGES.length} aria-valuenow={page + 1}>
           {PAGES.map((p, i) => <span key={p} className={i < page ? 'done' : i === page ? 'on' : ''} />)}
         </div>

@@ -1,0 +1,167 @@
+{
+  "_about": "Spoken guidance for the Calm exercises. Each line follows the written steps in calmTools.ts, in spoken form. Audio is generated from this file by scripts/make-voice.py into public/voice/<tool>/<clip>.mp3. 'pause' is how many seconds the guide waits after a line before moving on.",
+  "cyclic-sigh": {
+    "intro": "Let's breathe together for a little while. You'll breathe in through your nose, then take one more small sip of air. And then, slowly, let it all go through your mouth. There's no rush. Just follow along.",
+    "cues": {
+      "Breathe in": "Breathe in",
+      "Sip in a little more": "a little more",
+      "Long breath out": "and slowly… let it go"
+    },
+    "outro": "That's the last one. Let your breathing find its own rhythm again. Well done."
+  },
+  "box-breathing": {
+    "intro": "Let's breathe slowly, in a gentle square. In for four. Hold for four. Out for four. And hold for four. There's no rush. Just follow along.",
+    "cues": {
+      "Breathe in": "Breathe in",
+      "Hold": "and hold",
+      "Breathe out": "Breathe out"
+    },
+    "outro": "That's the last one. Let your breathing settle, in its own time. Well done."
+  },
+  "grounding": {
+    "intro": "Let's gently come back to this moment, using your senses. Take as long as you need with each one.",
+    "steps": [
+      {
+        "say": "Have a look around you. See if you can notice five things you can see. You can name them quietly, or out loud.",
+        "pause": 0
+      },
+      {
+        "say": "Now, notice four things you can feel. Maybe your feet on the floor. Your clothes. The air on your skin.",
+        "pause": 0
+      },
+      {
+        "say": "Now, just listen for a moment. Notice three things you can hear.",
+        "pause": 0
+      },
+      {
+        "say": "Notice two things you can smell.",
+        "pause": 0
+      },
+      {
+        "say": "And one thing you can taste.",
+        "pause": 0
+      }
+    ],
+    "outro": "You're here, in this moment. Well done."
+  },
+  "defusion": {
+    "intro": "Let's gently put a little space between you and a difficult thought. There's no right or wrong way to do this.",
+    "steps": [
+      {
+        "say": "Notice the thought that's bothering you most. Let yourself hear it, in your head. Something like… I'm going to embarrass myself.",
+        "pause": 8
+      },
+      {
+        "say": "Now, say it again, but begin with… I'm having the thought that. I'm having the thought that… I'm going to embarrass myself.",
+        "pause": 8
+      },
+      {
+        "say": "And now, add one more piece. I notice I'm having the thought that. And then, the thought.",
+        "pause": 8
+      },
+      {
+        "say": "Notice the small bit of space. The thought is still there. But it's just words, not a command.",
+        "pause": 8
+      },
+      {
+        "say": "When you're ready, gently bring your attention back to what you were doing.",
+        "pause": 2
+      }
+    ]
+  },
+  "leaves": {
+    "intro": "Find a position that feels comfortable. You can do this with your eyes closed, and I'll guide you, gently.",
+    "steps": [
+      {
+        "say": "If you'd like, close your eyes, or let your gaze soften. Imagine you're sitting beside a gentle stream.",
+        "pause": 8
+      },
+      {
+        "say": "Leaves are floating past on the water. One after another.",
+        "pause": 8
+      },
+      {
+        "say": "Each time a thought appears, place it on a leaf. And watch it float away.",
+        "pause": 25
+      },
+      {
+        "say": "If you get caught up in a thought, that's okay. Just notice it, and place it on the next leaf.",
+        "pause": 40
+      },
+      {
+        "say": "Now, slowly, let the stream fade. When you're ready, open your eyes, and notice the room around you.",
+        "pause": 2
+      }
+    ]
+  },
+  "self-compassion": {
+    "intro": "Let's take a short, kind pause, and be on your own side for a moment.",
+    "steps": [
+      {
+        "say": "Think of what's hurting right now. Let yourself feel it, just a little.",
+        "pause": 10
+      },
+      {
+        "say": "And quietly say to yourself… This is a moment of difficulty.",
+        "pause": 8
+      },
+      {
+        "say": "Difficulty is part of life. Other people feel this too.",
+        "pause": 8
+      },
+      {
+        "say": "If you like, place a hand on your chest, or anywhere that feels comforting. Notice its warmth.",
+        "pause": 10
+      },
+      {
+        "say": "And say to yourself… May I be kind to myself. Or whatever you would say to a good friend.",
+        "pause": 10
+      }
+    ],
+    "outro": "Take one more slow breath. And come back whenever you're ready."
+  },
+  "ride-the-wave": {
+    "intro": "Anxiety is high right now. That's okay. Let's ride this wave together.",
+    "steps": [
+      {
+        "say": "Gently name it. This is anxiety. It's uncomfortable, and it isn't dangerous.",
+        "pause": 6
+      },
+      {
+        "say": "Notice the feelings in your body. Your heartbeat. Your breath. Any warmth. See if you can be curious about them.",
+        "pause": 12
+      },
+      {
+        "say": "Let them rise, without fighting them. Waves of anxiety peak, and then they pass. Often within minutes.",
+        "pause": 15
+      },
+      {
+        "say": "Slow your breathing, if you can. Let each breath out be a little longer than the breath in.",
+        "pause": 20
+      },
+      {
+        "say": "If you're able to, stay where you are. Leaving can teach your brain that you were in danger. Staying lets it learn that you weren't.",
+        "pause": 5
+      }
+    ],
+    "outro": "The wave is passing. Well done for staying with it."
+  },
+  "cold-water": {
+    "intro": "This is for moments when distress feels very intense. Go at your own pace.",
+    "steps": [
+      {
+        "say": "Fill a bowl with cold water. Or take a cold pack, wrapped in a cloth. Take your time.",
+        "pause": 20
+      },
+      {
+        "say": "Hold your breath, and put your face in the water. Or hold the cold pack to your eyes and cheeks. For about fifteen to thirty seconds.",
+        "pause": 25
+      },
+      {
+        "say": "Now, breathe normally. You can repeat it once more, if you need to.",
+        "pause": 3
+      }
+    ],
+    "outro": "Well done for looking after yourself."
+  }
+}

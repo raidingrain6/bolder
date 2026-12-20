@@ -84,7 +84,10 @@ export async function signInWithGoogle(importFrom?: string): Promise<{ error?: s
   if (!supabase) return { error: 'Accounts aren’t set up on this server.' }
   if (importFrom) localStorage.setItem(IMPORT_KEY, importFrom)
   else localStorage.removeItem(IMPORT_KEY)
-  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectTo() } })
+  // Inside the desktop phone frame, Google's page can't open in the frame: the whole window goes there instead.
+  const framed = window.top !== window.self
+  const { data, error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirectTo(), skipBrowserRedirect: framed } })
+  if (!error && framed && data?.url) window.top!.location.href = data.url
   return error ? { error: friendlyAuthError(error.message) } : {}
 }
 

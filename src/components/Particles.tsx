@@ -101,15 +101,86 @@ function useCanvasLoop(
 // ---------------------------------------------------------------------------
 
 interface WordP extends P { hx: number; hy: number; delay: number }
-interface Bird { x: number; base: number; sc: number; sp: number; ph: number; fs: number; pts: (P & { u: number; j: number })[] }
 
-/** The wordmark (or a blossom) drawn in particles, with a few particle birds gliding past. Fills its parent. */
-export function ParticleHero({ word = 'Bolder', y = 0.42, shape = 'text' }: { word?: string; y?: number; shape?: 'text' | 'blossom' }) {
+// ---------------------------------------------------------------------------
+// Birds: a small 3D model per bird, projected with perspective and filled with particles.
+// Each particle sits on a fixed spot of the body, head, tail or a wing. Wings bend at the wrist,
+// beat with a quick downstroke and a slower upstroke, and the birds glide between bursts of flapping,
+// the way gulls and swallows do. Units: the body is about 1 long, nose towards +x, wings along ±z.
+// ---------------------------------------------------------------------------
+
+type Part = 'body' | 'head' | 'tail' | 'wing'
+interface BirdP extends P { part: Part; a: number; b: number; side: number; on: boolean }
+interface Bird {
+  x: number; y: number; z: number; sc: number; speed: number; ph: number; hz: number; turn: number; heading: number
+  /** 0 = gliding, 1 = flapping; eases between the two. */
+  flapMix: number; flapping: boolean; nextSwitch: number
+  pts: BirdP[]
+}
+
+const WING = 1.15 // half-span
+const ARM = 0.42  // share of the half-span before the wrist
+
+function makeBird(x: number, y: number, sc: number, still: boolean): Bird {
+  const pts: BirdP[] = []
+  const add = (part: Part, n: number) => {
+    for (let i = 0; i < n; i++) pts.push({ part, a: Math.random(), b: Math.random(), side: i % 2 ? 1 : -1, on: false, x, y, vx: 0, vy: 0, s: 0.9 + Math.random() * 0.9, c: (Math.random() * 3) | 0, ph: Math.random() * 6.28 })
+  }
+  add('body', 40); add('head', 10); add('tail', 16); add('wing', 120)
+  return { x, y, z: 0, sc, speed: still ? 0 : 0.55 + Math.random() * 0.35, ph: Math.random() * 100, hz: 2.2 + Math.random() * 0.8, turn: Math.random() * 6.28, heading: (Math.random() - 0.5) * 1.1, flapMix: 1, flapping: true, nextSwitch: 1 + Math.random() * 3, pts }
+}
+
+/** A spot on the bird in its own 3D space, for this wing pose. */
+function birdPoint(p: BirdP, shoulder: number, hand: number, fold: number): [number, number, number] {
+  const { a, b, side } = p
+  switch (p.part) {
+    case 'body': { // a spindle: fat in front of the middle, thin at the tail
+      const t = a * 2 - 1, r = 0.16 * Math.sqrt(Math.max(0, 1 - t * t)) * (t > 0 ? 1 : 0.85)
+      const ang = b * Math.PI * 2
+      return [t * 0.5, Math.sin(ang) * r * 0.9, Math.cos(ang) * r]
+    }
+    case 'head': {
+      const ang = b * Math.PI * 2, r = 0.075 * Math.sqrt(a)
+      return a > 0.85 ? [0.66 + (a - 0.85) * 0.5, 0.03, 0] : [0.55 + Math.cos(ang) * r, 0.05 + Math.sin(ang) * r, Math.sin(ang * 1.7) * r * 0.6]
+    }
+    case 'tail': { // a fan, spread a little sideways
+      const len = 0.32, spread = 0.16 * a
+      return [-0.42 - a * len, -0.01 - a * 0.02, (b - 0.5) * 2 * spread]
+    }
+    case 'wing': {
+      // Span position a (0 at the shoulder, 1 at the tip), chord position b (0 leading edge, 1 trailing edge).
+      // The outline of a real wing: the arm reaches a little forward to the wrist, then the hand sweeps
+      // back to a pointed tip; the base is broad and blends into the body.
+      const span = a * WING * fold
+      const w = a < ARM ? a / ARM : (a - ARM) / (1 - ARM)
+      const sweep = 1.6 - fold // folding pulls the hand further back
+      const lead = a < ARM ? 0.12 + 0.12 * w : 0.24 - 0.62 * w * sweep
+      const trail = a < ARM ? -0.34 + 0.14 * w : -0.2 - 0.2 * w * sweep - 0.12 * w * w
+      const x = lead + (trail - lead) * b
+      const chord = lead - trail
+      let y: number, z: number
+      if (span < ARM * WING) {
+        y = Math.sin(shoulder) * span; z = Math.cos(shoulder) * span
+      } else {
+        const arm = ARM * WING, rest = span - arm
+        y = Math.sin(shoulder) * arm + Math.sin(hand) * rest
+        z = Math.cos(shoulder) * arm + Math.cos(hand) * rest
+      }
+      // A slight droop of the trailing edge, as feathers do.
+      return [x, y - b * chord * 0.15, side * (0.07 + z)]
+    }
+  }
+}
+
+/** The wordmark (or a blossom) drawn in particles, with a few particle birds flying past. Fills its parent.
+ *  `intro` sets how the opening plays: 'full' gathers slowly the first time, 'quick' when you come back. */
+export function ParticleHero({ word = 'Bolder', y = 0.42, shape = 'text', birds = 5, intro = 'quick' }: { word?: string; y?: number; shape?: 'text' | 'blossom'; birds?: number; intro?: 'full' | 'quick' }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const s = useRef({ word: [] as WordP[], birds: [] as Bird[], dust: [] as (P & { dx: number; dy: number })[], start: 0 })
+  const s = useRef({ word: [] as WordP[], birds: [] as Bird[], dust: [] as (P & { dx: number; dy: number })[], start: 0, lanes: [] as number[] })
 
   useCanvasLoop(ref, (W, H) => {
     const still = reduced()
+    const slow = intro === 'full' && !still
     const off = document.createElement('canvas'); off.width = W; off.height = H
     const g = off.getContext('2d', { willReadFrequently: true })!
     const size = Math.min(W * 0.3, 150)
@@ -130,70 +201,116 @@ export function ParticleHero({ word = 'Bolder', y = 0.42, shape = 'text' }: { wo
     let minX = W, maxX = 0
     for (const [x] of keep) { if (x < minX) minX = x; if (x > maxX) maxX = x }
     const n = DUSK.length
-    s.current.word = keep.map(([x, yy]) => ({
-      x: still ? x : Math.random() * W, y: still ? yy : Math.random() * H, vx: 0, vy: 0, hx: x, hy: yy,
-      s: 1.8 + Math.random() * 1.8, c: (Math.random() * n) | 0, ph: Math.random() * 6.28,
-      delay: ((x - minX) / Math.max(1, maxX - minX)) * 0.6 + Math.random() * 0.2,
-    }))
+    const cx = W / 2, cy = H * y
+    s.current.word = keep.map(([x, yy]) => {
+      // First time: particles start as a faint haze spread around where the word will be, then gather.
+      const ang = Math.random() * Math.PI * 2, rad = (0.25 + Math.random() * 0.75) * Math.max(W, H) * (slow ? 0.55 : 0.8)
+      return {
+        x: still ? x : cx + Math.cos(ang) * rad, y: still ? yy : cy + Math.sin(ang) * rad * 0.8, vx: 0, vy: 0, hx: x, hy: yy,
+        s: 1.8 + Math.random() * 1.8, c: (Math.random() * n) | 0, ph: Math.random() * 6.28,
+        delay: (slow ? 0.5 : 0) + ((x - minX) / Math.max(1, maxX - minX)) * (slow ? 0.9 : 0.5) + Math.random() * (slow ? 0.35 : 0.2),
+      }
+    })
     const ext = shape === 'blossom' ? Math.min(W, H) * 0.34 : size * 0.65
     const top = H * y - ext, bottom = H * y + ext
-    const lanes = [Math.max(30, top - 60), Math.max(50, top - 120), bottom + 40, bottom + 90]
-    s.current.birds = Array.from({ length: 5 }, (_, i) => {
-      const sc = 1 + Math.random() * 0.6
-      const bird: Bird = { x: Math.random() * W, base: lanes[i % lanes.length], sc, sp: still ? 0 : 0.35 + Math.random() * 0.4, ph: Math.random() * 6.28, fs: 5 + Math.random() * 2, pts: [] }
-      bird.pts = Array.from({ length: 40 }, (_, k) => ({ u: (k / 39) * 2 - 1, j: (Math.random() - 0.5) * 2.2, x: bird.x, y: bird.base, vx: 0, vy: 0, s: 1.3 + Math.random() * 1.4, c: (Math.random() * 3) | 0, ph: 0 }))
-      return bird
+    s.current.lanes = [Math.max(36, top - 50), Math.max(60, top - 115), bottom + 50, bottom + 110, Math.max(40, top - 80)]
+    s.current.birds = Array.from({ length: birds }, (_, i) => {
+      const sc = (W < 500 ? 15 : 19) * (0.8 + Math.random() * 0.5)
+      // First time they fly in from the left, one after another; otherwise they're already on their way.
+      const x = slow ? -60 - i * (70 + Math.random() * 60) : Math.random() * W
+      return makeBird(x, s.current.lanes[i % s.current.lanes.length], sc, still)
     })
     s.current.dust = Array.from({ length: 60 }, () => ({ x: Math.random() * W, y: Math.random() * H, vx: 0, vy: 0, dx: (Math.random() - 0.5) * 0.12, dy: still ? 0 : -0.05 - Math.random() * 0.12, s: 1.4 + Math.random() * 2, c: (Math.random() * n) | 0, ph: Math.random() * 6.28 }))
     s.current.start = performance.now()
   }, (ctx, W, H, t, dt, ptr) => {
     const light = isLight()
+    const still = reduced()
     const pal = light ? DAWN : DUSK, birdPal = light ? BIRDS_LIGHT : BIRDS_DARK
     const sprites = pal.map((c) => sprite(c, light)), birdSprites = birdPal.map((c) => sprite(c, light))
     const since = (performance.now() - s.current.start) / 1000
-    const k = 0.042 * dt, damp = Math.pow(0.86, dt)
+    const slow = intro === 'full' && !still
+    const damp = Math.pow(0.86, dt)
     ctx.clearRect(0, 0, W, H)
     ctx.globalCompositeOperation = light ? 'source-over' : 'lighter'
 
+    const dustIn = slow ? Math.min(1, since / 1.6) : 1
     for (const p of s.current.dust) {
       repel(p, ptr, 74, dt)
       p.x += (p.dx + p.vx) * dt; p.y += (p.dy + p.vy) * dt; p.vx *= Math.pow(0.92, dt); p.vy *= Math.pow(0.92, dt)
       if (p.y < -10) { p.y = H + 10; p.x = Math.random() * W }
       if (p.x < -10) p.x = W + 10; else if (p.x > W + 10) p.x = -10
-      ctx.globalAlpha = 0.15 + 0.2 * (0.5 + 0.5 * Math.sin(t * 1.3 + p.ph))
+      ctx.globalAlpha = (0.15 + 0.2 * (0.5 + 0.5 * Math.sin(t * 1.3 + p.ph))) * dustIn
       ctx.drawImage(sprites[p.c], p.x - p.s, p.y - p.s, p.s * 2, p.s * 2)
     }
 
+    const gather = slow ? 1.5 : 0.5 // seconds over which each particle's pull eases in
     for (const p of s.current.word) {
-      const ramp = Math.max(0, Math.min(1, (since - p.delay) / 0.5))
+      const r0 = Math.max(0, Math.min(1, (since - p.delay) / gather))
+      const ramp = r0 * r0 * (3 - 2 * r0)
+      const k = (0.012 + 0.03 * ramp) * dt
       p.vx += (p.hx + Math.sin(t * 0.9 + p.ph) * 0.7 - p.x) * k * ramp
       p.vy += (p.hy + Math.cos(t * 0.8 + p.ph) * 0.7 - p.y) * k * ramp
+      if (ramp < 1 && !still) { p.vx += Math.sin(t * 0.6 + p.ph) * 0.02 * dt; p.vy -= 0.01 * dt * (1 - ramp) }
       repel(p, ptr, 74, dt)
       p.vx *= damp; p.vy *= damp; p.x += p.vx * dt; p.y += p.vy * dt
       const sp = Math.min(1, Math.hypot(p.vx, p.vy) / 6), r = p.s * (1 + sp * 0.6)
-      ctx.globalAlpha = (light ? 0.85 : 0.82 + 0.18 * Math.sin(t * 2 + p.ph * 3)) * (1 - sp * 0.25)
+      const fade = slow ? 0.25 + 0.75 * ramp : 1
+      ctx.globalAlpha = (light ? 0.85 : 0.82 + 0.18 * Math.sin(t * 2 + p.ph * 3)) * (1 - sp * 0.25) * fade
       ctx.drawImage(sprites[p.c], p.x - r, p.y - r, r * 2, r * 2)
     }
 
+    // Camera: we look up at the birds from below, so the spread of the wings shows, as with a bird flying overhead.
+    const pitch = -0.85, cp = Math.cos(pitch), spch = Math.sin(pitch)
     for (const b of s.current.birds) {
-      const step = b.sp * dt
-      b.x += step
-      if (b.x > W + 70) { b.x = -70; for (const p of b.pts) p.x -= W + 140 }
-      const by = b.base + Math.sin(t * 0.7 + b.ph) * 16
-      const flap = reduced() ? 0.4 : Math.sin(t * b.fs + b.ph)
+      // Flap in bursts, glide in between.
+      b.nextSwitch -= dt / 60
+      if (b.nextSwitch <= 0) { b.flapping = !b.flapping; b.nextSwitch = b.flapping ? 1.2 + Math.random() * 2.2 : 0.9 + Math.random() * 1.6 }
+      b.flapMix += ((b.flapping ? 1 : 0) - b.flapMix) * Math.min(1, 0.04 * dt)
+      b.ph += (dt / 60) * b.hz * 2 * Math.PI * (0.35 + 0.65 * b.flapMix)
+      // A quick downstroke and a slower upstroke: warp the phase so the falling half takes less time.
+      const ph = b.ph + 0.45 * Math.sin(b.ph)
+      const beat = Math.sin(ph)
+      const shoulder = still ? 0.2 : 0.12 + b.flapMix * 0.78 * beat + (1 - b.flapMix) * 0.08 * Math.sin(t * 1.3 + b.turn)
+      const hand = shoulder + (still ? -0.1 : b.flapMix * 0.42 * Math.sin(ph - 0.9) - 0.12 * (1 - b.flapMix))
+      // Wings tuck in a little on the upstroke, like a real bird's.
+      const rising = Math.cos(ph) > 0 ? 1 : 0
+      const fold = 1 - b.flapMix * 0.18 * rising * Math.abs(Math.cos(ph))
+
+      // Path: forward, with a slow rise and fall that answers the wingbeats, and gentle turns towards and away from us.
+      const vx = b.speed * (1 + 0.25 * b.flapMix)
+      b.x += vx * dt
+      b.turn += 0.004 * dt
+      const yaw = b.heading + Math.sin(b.turn) * 0.25
+      const roll = Math.sin(b.turn + 1.2) * 0.25
+      b.y += (-0.12 * b.flapMix * Math.cos(ph) * b.sc / 18 + (1 - b.flapMix) * 0.04) * dt
+      const lane = s.current.lanes[s.current.birds.indexOf(b) % s.current.lanes.length]
+      b.y += (lane + Math.sin(b.turn * 1.7) * 18 - b.y) * 0.004 * dt
+      if (b.x > W + 90) { b.x = -90; for (const p of b.pts) p.on = false }
+
+      const cy = Math.cos(yaw), sy = Math.sin(yaw), cr = Math.cos(roll), sr = Math.sin(roll)
       for (const p of b.pts) {
-        const a = Math.abs(p.u)
-        const tx = b.x + p.u * 24 * b.sc
-        const ty = by + (-Math.pow(a, 0.75) * 13 * flap + a * a * 4 - (1 - a) * 3) * b.sc + p.j
-        p.vx += (tx - p.x) * 0.09 * dt; p.vy += (ty - p.y) * 0.09 * dt
+        let [x, yy, z] = birdPoint(p, shoulder, hand, fold)
+        // Roll about the body's long axis, turn, then tilt into the camera's view.
+        ;[yy, z] = [yy * cr - z * sr, yy * sr + z * cr]
+        ;[x, z] = [x * cy - z * sy, x * sy + z * cy]
+        ;[yy, z] = [yy * cp - z * spch, yy * spch + z * cp]
+        const persp = 1 / (1 + z * 0.22)
+        const tx = b.x + x * b.sc * 2 * persp, ty = b.y - yy * b.sc * 2 * persp
+        if (!p.on) { p.x = tx; p.y = ty; p.vx = 0; p.vy = 0; p.on = true }
+        p.x += vx * dt
+        p.vx += (tx - p.x) * 0.3 * dt; p.vy += (ty - p.y) * 0.3 * dt
         repel(p, ptr, 74, dt)
-        p.vx *= Math.pow(0.8, dt); p.vy *= Math.pow(0.8, dt); p.x += p.vx * dt + step * 0.2; p.y += p.vy * dt
-        ctx.globalAlpha = 0.75
-        ctx.drawImage(birdSprites[p.c], p.x - p.s, p.y - p.s, p.s * 2, p.s * 2)
+        p.vx *= Math.pow(0.7, dt); p.vy *= Math.pow(0.7, dt); p.x += p.vx * dt; p.y += p.vy * dt
+        if (p.x < -20 || p.x > W + 20) continue
+        // Near side of the bird a touch brighter than the far side gives it depth.
+        const near = Math.max(0, Math.min(1, 0.5 - z * 0.8))
+        ctx.globalAlpha = (light ? 0.7 : 0.55) + 0.35 * near
+        const r = p.s * persp * (p.part === 'wing' ? 1 : 1.15)
+        ctx.drawImage(birdSprites[p.c], p.x - r, p.y - r, r * 2, r * 2)
       }
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'
-  }, [word, y, shape])
+  }, [word, y, shape, birds, intro])
 
   return <canvas ref={ref} className="particle-canvas" aria-hidden />
 }
@@ -245,6 +362,83 @@ export function ParticleOrb({ scale, seconds }: { scale: number; seconds: number
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'
   }, [])
+
+  return <canvas ref={ref} className="particle-canvas" aria-hidden />
+}
+
+// ---------------------------------------------------------------------------
+// Box breathing: a square of light you trace around, one side per count
+// ---------------------------------------------------------------------------
+
+/** A rounded square of particles. A soft light travels along it: top while you breathe in, right while
+ *  you hold, bottom while you breathe out, left while you hold. `step` counts sides; `seconds` is one side. */
+export function ParticleBox({ step, seconds, running }: { step: number; seconds: number; running: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  const clock = useRef({ step, at: performance.now(), pausedAt: 0, running })
+  useEffect(() => {
+    const c = clock.current
+    if (c.step !== step) { c.step = step; c.at = performance.now(); c.pausedAt = 0 }
+  }, [step])
+  useEffect(() => {
+    const c = clock.current, now = performance.now()
+    if (!running && c.running) c.pausedAt = now
+    if (running && !c.running && c.pausedAt) { c.at += now - c.pausedAt; c.pausedAt = 0 }
+    c.running = running
+  }, [running])
+  const pts = useRef<(P & { u: number })[]>([])
+
+  useCanvasLoop(ref, () => {
+    pts.current = Array.from({ length: 700 }, () => ({ u: Math.random(), x: 0, y: 0, vx: 0, vy: 0, s: 1.3 + Math.random() * 1.6, c: (Math.random() * CALM.length) | 0, ph: Math.random() * 6.28 }))
+  }, (ctx, W, H, t, dt, ptr) => {
+    const still = reduced()
+    const c = clock.current
+    const now = c.pausedAt || performance.now()
+    const within = Math.min(1, (now - c.at) / (seconds * 1000))
+    const started = c.running || c.step > 0 || c.pausedAt > 0
+    // Where the light is, as a share of the way round (0 = top-left corner, going clockwise).
+    const head = started ? ((c.step % 4) + within) / 4 : 0
+    const side = Math.min(W, H) * 0.7, r = side * 0.16, x0 = (W - side) / 2, y0 = (H - side) / 2
+    // A point on the rounded square at share u of the perimeter, starting at the top-left, clockwise.
+    const straight = side - 2 * r, arc = (Math.PI / 2) * r, per = 4 * (straight + arc)
+    const at = (u: number): [number, number] => {
+      let d = (((u % 1) + 1) % 1) * per
+      const corners: [number, number, number][] = [[x0 + side - r, y0 + r, -Math.PI / 2], [x0 + side - r, y0 + side - r, 0], [x0 + r, y0 + side - r, Math.PI / 2], [x0 + r, y0 + r, Math.PI]]
+      const starts: [number, number, number, number][] = [[x0 + r, y0, 1, 0], [x0 + side, y0 + r, 0, 1], [x0 + side - r, y0 + side, -1, 0], [x0, y0 + side - r, 0, -1]]
+      for (let k = 0; k < 4; k++) {
+        if (d <= straight) { const [sx, sy, dx, dy] = starts[k]; return [sx + dx * d, sy + dy * d] }
+        d -= straight
+        if (d <= arc) { const [cx, cy, a0] = corners[k]; const a = a0 + d / r; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r] }
+        d -= arc
+      }
+      return [x0 + r, y0]
+    }
+    const sprites = CALM.map((col) => sprite(col, false))
+    ctx.clearRect(0, 0, W, H)
+    ctx.globalCompositeOperation = 'lighter'
+    for (const q of pts.current) {
+      const [tx, ty] = at(q.u)
+      const wob = still ? 0 : Math.sin(t * 1.1 + q.ph) * 2
+      if (q.x === 0 && q.y === 0) { q.x = tx; q.y = ty }
+      q.vx += (tx + wob - q.x) * 0.06 * dt; q.vy += (ty - wob - q.y) * 0.06 * dt
+      repel(q, ptr, 60, dt)
+      q.vx *= Math.pow(0.85, dt); q.vy *= Math.pow(0.85, dt); q.x += q.vx * dt; q.y += q.vy * dt
+      // Brightest at the light; the part of this side already traced stays lit; the rest is faint.
+      const back = ((head - q.u) % 1 + 1) % 1
+      const sideStart = Math.floor(head * 4) / 4
+      const traced = started && q.u >= sideStart && q.u <= head
+      const glow = started ? Math.max(0, 1 - back * 14) : 0
+      ctx.globalAlpha = Math.min(1, 0.2 + (traced ? 0.65 : 0) + glow * 0.8)
+      const rr = q.s * (1 + glow * 1.2 + (traced ? 0.35 : 0))
+      ctx.drawImage(sprites[q.c], q.x - rr, q.y - rr, rr * 2, rr * 2)
+    }
+    if (started) {
+      const [hx, hy] = at(head)
+      ctx.globalAlpha = 0.9
+      const big = 9 + (still ? 0 : Math.sin(t * 3) * 1.5)
+      ctx.drawImage(sprites[3], hx - big, hy - big, big * 2, big * 2)
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'
+  }, [seconds])
 
   return <canvas ref={ref} className="particle-canvas" aria-hidden />
 }

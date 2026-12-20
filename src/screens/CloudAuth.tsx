@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Card, Chip, Icon } from '../components/ui'
 import { ParticleHero } from '../components/Particles'
+import { InstallButton } from '../components/Install'
 import { createAccount, listAccounts } from '../lib/accounts'
 import { sendPasswordReset, setNewPassword, signIn, signInWithGoogle, signUp } from '../lib/cloud/account'
 import { haptic } from '../lib/haptics'
@@ -31,33 +32,43 @@ export function CloudAuthScreen() {
 /** First screen anyone sees: the particle wordmark and the ways in. Starting needs no account. */
 function Welcome({ onSignIn, onPrivacy }: { onSignIn: () => void; onPrivacy: () => void }) {
   const [error, setError] = useState('')
-  const local = listAccounts()
+  const local = listAccounts().filter((a) => a.name.trim() && !a.demo)
+  // The full, slow opening plays once per visit; coming back to this screen gets a quicker one.
+  const [intro] = useState<'full' | 'quick'>(() => {
+    const seen = sessionStorage.getItem('bolder:welcome-seen')
+    sessionStorage.setItem('bolder:welcome-seen', '1')
+    return seen ? 'quick' : 'full'
+  })
   const startGuest = () => {
     haptic('tap')
     const a = createAccount('')
     openAccount(a.id)
   }
   return (
-    <div className="welcome">
-      <ParticleHero y={0.25} />
+    <div className={`welcome welcome-${intro}`}>
+      <ParticleHero y={0.25} intro={intro} />
+      <InstallButton style={{ '--d': 5.6 } as React.CSSProperties} />
       <div className="welcome-body">
-        <p className="welcome-kicker">A self-help app for social confidence</p>
-        <h1 className="welcome-title">Feel a little <em>bolder</em>,<br />one small step at a time.</h1>
-        <div className="stack-s">
+        <p className="welcome-kicker" style={{ '--d': 0 } as React.CSSProperties}>A self-help app for social confidence</p>
+        <h1 className="welcome-title">
+          <span className="welcome-line" style={{ '--d': 1 } as React.CSSProperties}>Feel a little <em>bolder</em>,</span>
+          <span className="welcome-line" style={{ '--d': 2 } as React.CSSProperties}>one small step at a time.</span>
+        </h1>
+        <div className="stack-s welcome-actions" style={{ '--d': 3.4 } as React.CSSProperties}>
           <button className="btn btn-primary" onClick={startGuest} data-testid="get-started">Get started</button>
           <GoogleButton onError={setError} />
           <ErrorText text={error} />
         </div>
-        <div className="welcome-links">
+        <div className="welcome-links" style={{ '--d': 4.6 } as React.CSSProperties}>
           <button className="link-btn" onClick={() => { haptic('tap'); onSignIn() }} data-testid="sign-in">I have an account</button>
           <button className="link-btn" onClick={() => { haptic('tap'); startDemo() }} data-testid="demo">Just look around</button>
         </div>
         {local.length > 0 && (
-          <div className="welcome-links">
+          <div className="welcome-links" style={{ '--d': 5 } as React.CSSProperties}>
             {local.slice(0, 2).map((a) => <button key={a.id} className="link-btn" onClick={() => openAccount(a.id)}>Continue as {a.name}</button>)}
           </div>
         )}
-        <p className="welcome-fine">
+        <p className="welcome-fine" style={{ '--d': 5.4 } as React.CSSProperties}>
           Built on CBT, exposure therapy, ACT and self-compassion. Not a replacement for therapy.{' '}
           <button className="link-btn" onClick={onPrivacy}>Privacy</button>
         </p>
@@ -194,7 +205,7 @@ function SignUp({ onBack, onSignIn, onPrivacy, importFrom: preset }: { onBack: (
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [sentTo, setSentTo] = useState('')
-  const local = listAccounts()
+  const local = listAccounts().filter((a) => a.name.trim() && !a.demo)
   const ok = name.trim() && validEmail(email) && password.length >= 8 && agreed
 
   async function submit(e: FormEvent) {

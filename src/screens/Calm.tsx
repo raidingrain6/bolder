@@ -1,12 +1,13 @@
 import { Glyph } from '../components/Glyph'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CALM_TOOLS, calmToolById, type CalmTool } from '../content/calmTools'
-import { Card, Icon, Page, RatingSlider } from '../components/ui'
+import { Card, Icon, Page, RatingSlider, Toggle } from '../components/ui'
+import { cueClip, playClip, playCue, stopVoice, unlockVoice, useVoicePref, voiceScript } from '../lib/voice'
 import { formatCitation } from '../content/citations'
 import { haptic } from '../lib/haptics'
 import { push } from '../lib/nav'
 import { logCalm } from '../lib/store'
-import { ParticleOrb } from '../components/Particles'
+import { ParticleBox, ParticleOrb } from '../components/Particles'
 
 export function CalmTab() {
   return (
@@ -56,7 +57,13 @@ export function CalmToolScreen({ id }: { id: string }) {
   const [before, setBefore] = useState(6)
   const [after, setAfter] = useState(4)
   const [rate, setRate] = useState(true)
+  const [voice, setVoice] = useVoicePref(tool?.kind === 'breath')
+  useEffect(() => () => stopVoice(), [])
   if (!tool) return null
+  const hasVoice = !!voiceScript(tool.id)
+  const breath = tool.kind === 'breath'
+  const switchVoice = (v: boolean) => { if (v) unlockVoice(); setVoice(v) }
+  const begin = (withRating: boolean) => { if (voice) unlockVoice(); setRate(withRating); setStage('doing') }
 
   const finish = () => {
     logCalm({ toolId: tool.id, before: rate ? before : undefined, after: rate ? after : undefined })
@@ -72,18 +79,38 @@ export function CalmToolScreen({ id }: { id: string }) {
           <Card className="stack">
             <RatingSlider label="How distressed do you feel right now?" value={before} onChange={setBefore} low="Calm" high="Extreme" />
           </Card>
-          <button className="btn btn-primary" onClick={() => { setRate(true); setStage('doing') }}>Begin</button>
-          <button className="btn btn-ghost" onClick={() => { setRate(false); setStage('doing') }}>Skip rating and begin</button>
+          {hasVoice && breath && (
+            <Card>
+              <Toggle label="Voice guide" detail="A soft voice counts each breath with you, so you can close your eyes." checked={voice} onChange={switchVoice} />
+            </Card>
+          )}
+          <button className="btn btn-primary" onClick={() => begin(true)}>Begin</button>
+          <button className="btn btn-ghost" onClick={() => begin(false)}>Skip rating and begin</button>
+          {hasVoice && !breath && (
+            <button className="voice-quiet" aria-pressed={voice} onClick={() => switchVoice(!voice)}>
+              <SpeakerIcon on={voice} /> {voice ? 'Voice guide on: the steps are read aloud' : 'Prefer to listen with your eyes closed? Turn on the voice guide'}
+            </button>
+          )}
           <AboutTool tool={tool} />
         </>
       )}
       {stage === 'doing' && (
         <>
-          {tool.kind === 'breath' && <Breathing tool={tool} />}
-          {tool.kind === 'grounding' && <Grounding steps={tool.steps ?? []} />}
-          {tool.kind === 'steps' && <GuidedSteps steps={tool.steps ?? []} />}
+          {hasVoice && breath && (
+            <button className="voice-pill" aria-pressed={voice} onClick={() => switchVoice(!voice)}>
+              <SpeakerIcon on={voice} /> {voice ? 'Voice guide on' : 'Voice guide off'}
+            </button>
+          )}
+          {tool.kind === 'breath' && <Breathing tool={tool} voice={voice} />}
+          {tool.kind === 'grounding' && <Grounding toolId={tool.id} steps={tool.steps ?? []} voice={voice} />}
+          {tool.kind === 'steps' && <GuidedSteps toolId={tool.id} steps={tool.steps ?? []} voice={voice} />}
+          {hasVoice && !breath && (
+            <button className="voice-quiet" aria-pressed={voice} onClick={() => switchVoice(!voice)}>
+              <SpeakerIcon on={voice} /> {voice ? 'Turn off the voice' : 'Read the steps aloud'}
+            </button>
+          )}
           {tool.caution && <p className="small" style={{ color: 'var(--intense)' }}><Glyph e="⚠️" /> {tool.caution}</p>}
-          <button className={`btn ${tool.kind === 'breath' ? 'btn-ghost' : 'btn-primary'}`} onClick={() => (rate ? setStage('after') : finish())}>I’m done</button>
+          <button className={`btn ${tool.kind === 'breath' ? 'btn-ghost' : 'btn-primary'}`} onClick={() => { stopVoice(); if (rate) setStage('after'); else finish() }}>I’m done</button>
         </>
       )}
       {stage === 'after' && (
@@ -128,10 +155,22 @@ function AboutTool({ tool }: { tool: CalmTool }) {
   )
 }
 
-function Breathing({ tool }: { tool: CalmTool }) {
+function SpeakerIcon({ on }: { on: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M11 5 6 9H3v6h3l5 4z" />
+      {on ? <><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9 9 0 0 1 0 13" /></> : <path d="m16 9 5 6M21 9l-5 6" />}
+    </svg>
+  )
+}
+
+function Breathing({ tool, voice }: { tool: CalmTool; voice: boolean }) {
   const phases = tool.phases ?? []
   const rounds = tool.rounds ?? 6
   const [running, setRunning] = useState(false)
+  const [intro, setIntro] = useState(false)
+  const introPlayed = useRef(false)
+  const script = voiceScript(tool.id)
   const [i, setI] = useState(0) // phase counter across rounds
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const total = phases.length * rounds
@@ -141,33 +180,67 @@ function Breathing({ tool }: { tool: CalmTool }) {
   useEffect(() => {
     if (!running || finished) return
     haptic('soft')
+    if (voice && script?.cues?.[phase.label]) playCue(tool.id, cueClip(phase.label))
     const t = window.setTimeout(() => setI((n) => n + 1), phase.seconds * 1000)
     return () => window.clearTimeout(t)
-  }, [running, i, finished, phase])
+  }, [running, i, finished, phase, voice, script, tool.id])
+
+  useEffect(() => { if (finished && voice && script?.outro) void playClip(tool.id, 'outro') }, [finished, voice, script, tool.id])
+
+  /** With the voice on, the first start is introduced before the counting begins. */
+  const toggle = () => {
+    if (running || intro) { stopVoice(); setRunning(false); setIntro(false); return }
+    if (voice && script?.intro && !introPlayed.current) {
+      unlockVoice()
+      introPlayed.current = true
+      setIntro(true)
+      void playClip(tool.id, 'intro').then((ok) => { setIntro(false); if (ok) setRunning(true) })
+      return
+    }
+    setRunning(true)
+  }
 
   const scale = !running || finished ? 0.7 : reduced ? 0.8 : phase.scale
   return (
     <div className="stack" style={{ alignItems: 'center' }}>
       <div className="breath-stage">
         <div className="breath-orb" aria-hidden style={{ opacity: reduced && running ? (phase.scale > 0.7 ? 1 : 0.6) : 1 }}>
-          <ParticleOrb scale={scale} seconds={running && !reduced ? phase?.seconds ?? 1 : 0.6} />
+          {tool.visual === 'box'
+            ? <ParticleBox step={finished ? 0 : i} seconds={phase?.seconds ?? 4} running={running && !finished && !reduced} />
+            : <ParticleOrb scale={scale} seconds={running && !reduced ? phase?.seconds ?? 1 : 0.6} />}
         </div>
         <span className="breath-label" aria-live="polite">
-          {finished ? 'Nicely done' : running ? phase.label : 'Ready'}
+          {finished ? 'Nicely done' : running ? phase.label : intro ? 'Listen…' : 'Ready'}
         </span>
       </div>
       <p className="small muted">{finished ? `${rounds} rounds complete` : running ? `Round ${Math.floor(i / phases.length) + 1} of ${rounds}` : `${rounds} rounds · about ${Math.round((phases.reduce((s, p) => s + p.seconds, 0) * rounds) / 60)} min`}</p>
       {!finished && (
-        <button className={`btn ${running ? 'btn-secondary' : 'btn-primary'} btn-compact`} onClick={() => setRunning(!running)}>{running ? 'Pause' : i > 0 ? 'Resume' : 'Start'}</button>
+        <button className={`btn ${running || intro ? 'btn-secondary' : 'btn-primary'} btn-compact`} onClick={toggle}>{running || intro ? 'Pause' : i > 0 ? 'Resume' : 'Start'}</button>
       )}
     </div>
   )
 }
 
-function Grounding({ steps }: { steps: string[] }) {
+function Grounding({ toolId, steps, voice }: { toolId: string; steps: string[]; voice: boolean }) {
   const counts = [5, 4, 3, 2, 1]
   const [step, setStep] = useState(0)
   const [taps, setTaps] = useState(0)
+  const introPlayed = useRef(false)
+  useEffect(() => {
+    if (!voice) return
+    let alive = true
+    const script = voiceScript(toolId)
+    void (async () => {
+      if (step === 0 && !introPlayed.current && script?.intro) {
+        const ok = await playClip(toolId, 'intro')
+        if (!alive || !ok) return
+        introPlayed.current = true
+      }
+      if (step < steps.length) await playClip(toolId, `step-${step}`)
+      else if (script?.outro) await playClip(toolId, 'outro')
+    })()
+    return () => { alive = false; stopVoice() }
+  }, [step, voice, toolId, steps.length])
   if (step >= steps.length) return <Card className="stack-s" style={{ textAlign: 'center' }}><span className="icon-tile lg calm" aria-hidden><Glyph e="🌿" /></span><p className="bold">You’re here, in this moment.</p></Card>
   const need = counts[step]
   return (
@@ -186,15 +259,44 @@ function Grounding({ steps }: { steps: string[] }) {
   )
 }
 
-function GuidedSteps({ steps }: { steps: string[] }) {
+/** Written steps. With the voice on, each step is read aloud and the guide moves on by itself after a pause,
+ *  long enough to actually do it; Back, Next and Pause still work. */
+function GuidedSteps({ toolId, steps, voice }: { toolId: string; steps: string[]; voice: boolean }) {
   const [step, setStep] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const [done, setDone] = useState(false)
+  const introPlayed = useRef(false)
+  const script = voiceScript(toolId)
+
+  useEffect(() => {
+    if (!voice || paused || done) return
+    let alive = true, timer = 0
+    void (async () => {
+      if (step === 0 && !introPlayed.current && script?.intro) {
+        const ok = await playClip(toolId, 'intro')
+        if (!alive || !ok) return
+        introPlayed.current = true
+      }
+      if (!(await playClip(toolId, `step-${step}`)) || !alive) return
+      const wait = (script?.steps?.[step]?.pause ?? 4) * 1000
+      timer = window.setTimeout(async () => {
+        if (!alive) return
+        if (step < steps.length - 1) { haptic('soft'); setStep(step + 1) }
+        else { setDone(true); if (script?.outro) await playClip(toolId, 'outro') }
+      }, wait)
+    })()
+    return () => { alive = false; window.clearTimeout(timer); stopVoice() }
+  }, [step, voice, paused, done, toolId, steps.length, script])
+
+  const go = (n: number) => { haptic('soft'); setDone(false); setStep(n) }
   return (
     <Card className="stack">
       <p className="kicker">Step {Math.min(step + 1, steps.length)} of {steps.length}</p>
       <p style={{ fontSize: 19, lineHeight: 1.5 }} aria-live="polite">{steps[Math.min(step, steps.length - 1)]}</p>
       <div className="row">
-        {step > 0 && <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setStep(step - 1)}>Back</button>}
-        {step < steps.length - 1 && <button className="btn btn-primary" style={{ flex: 2 }} onClick={() => { haptic('soft'); setStep(step + 1) }}>Next</button>}
+        {step > 0 && <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => go(step - 1)}>Back</button>}
+        {voice && !done && <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => { if (paused) unlockVoice(); setPaused(!paused) }}>{paused ? 'Resume' : 'Pause'}</button>}
+        {step < steps.length - 1 && <button className="btn btn-primary" style={{ flex: 2 }} onClick={() => go(step + 1)}>Next</button>}
       </div>
     </Card>
   )

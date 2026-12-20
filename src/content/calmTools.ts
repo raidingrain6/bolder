@@ -17,6 +17,8 @@ export interface CalmTool {
   kind: 'breath' | 'grounding' | 'steps'
   phases?: BreathPhase[]
   rounds?: number
+  /** What the breathing looks like: a growing and shrinking orb, or a square traced side by side. */
+  visual?: 'orb' | 'box'
   steps?: string[]
   science: string
   /** The same idea in everyday words, without study names. Shown first. */
@@ -43,7 +45,7 @@ export const CALM_TOOLS: CalmTool[] = [
     evidence: 'moderate', sources: sources('balban2023', 'zaccaro2018'),
   },
   {
-    id: 'box-breathing', title: 'Box breathing', subtitle: '4 in, 4 hold, 4 out, 4 hold', icon: '⬜', kind: 'breath',
+    id: 'box-breathing', title: 'Box breathing', subtitle: '4 in, 4 hold, 4 out, 4 hold', icon: '⬜', kind: 'breath', visual: 'box',
     phases: [
       { label: 'Breathe in', seconds: 4, scale: 1 },
       { label: 'Hold', seconds: 4, scale: 1 },
