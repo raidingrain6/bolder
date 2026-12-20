@@ -1,5 +1,5 @@
 import { Glyph } from '../components/Glyph'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CallsEntryCard } from './Calls'
 import { LEVELS, MAX_LEVEL, challengesAtLevel } from '../content/ladder'
 import { sources } from '../content/citations'
@@ -105,6 +105,21 @@ export function ChallengeScreen({ refId }: { refId: string }) {
   const data = useData()
   const c = resolveChallenge(refId, data.fears)
   const [notToday, setNotToday] = useState(false)
+  // A log started earlier (Before saved, After still to do) is offered to resume.
+  const draftKey = scopedKey(`draft:${refId}`)
+  const readDraft = (): { step: string } | null => {
+    try {
+      const v = JSON.parse(localStorage.getItem(draftKey) ?? 'null') as { step?: string; prediction?: string } | null
+      return v && (v.step === 'after' || v.prediction?.trim()) ? { step: v.step ?? 'before' } : null
+    } catch { return null }
+  }
+  const [draft, setDraft] = useState(readDraft)
+  // Coming back from the log screen, pick up what it saved.
+  useEffect(() => {
+    const sync = () => setDraft(readDraft())
+    addEventListener('popstate', sync)
+    return () => removeEventListener('popstate', sync)
+  }, [draftKey])
   if (!c) return <Page title="Challenge"><p className="muted">This challenge isn’t available any more.</p></Page>
   const attempts = data.logs.filter((l) => l.ref === refId).sort((a, b) => b.date.localeCompare(a.date))
 
@@ -160,7 +175,16 @@ export function ChallengeScreen({ refId }: { refId: string }) {
         </div>
       )}
 
-      <button className="btn btn-primary" onClick={() => { haptic('tap'); push({ name: 'log', ref: refId }) }} data-testid="start-challenge">I’m ready. Start</button>
+      {draft ? (
+        <>
+          <button className="btn btn-primary" onClick={() => { haptic('tap'); push({ name: 'log', ref: refId }) }} data-testid="start-challenge">
+            {draft.step === 'after' ? 'Resume: log how it went' : 'Resume where you left off'}
+          </button>
+          <button className="btn btn-secondary" onClick={() => { localStorage.removeItem(draftKey); setDraft(null) }}>Start over</button>
+        </>
+      ) : (
+        <button className="btn btn-primary" onClick={() => { haptic('tap'); push({ name: 'log', ref: refId }) }} data-testid="start-challenge">I’m ready. Start</button>
+      )}
       <button className="btn btn-ghost" onClick={() => setNotToday(true)}>Not today</button>
       {notToday && (
         <Card className="stack-s" role="status">
@@ -183,11 +207,12 @@ interface Draft {
   predictionConfidence: number
   anxietyBefore: number
   plannedDrops: SafetyBehavior[]
-  completed: boolean
+  /** Unanswered (null) until they choose: nothing is picked for them. */
+  completed: boolean | null
   peakAnxiety: number
   anxietyAfter: number
   confidenceAfter: number
-  outcome: Outcome
+  outcome: Outcome | null
   whatHappened: string
   dropped: SafetyBehavior[]
   learned: string
@@ -204,17 +229,23 @@ export function ExposureLogScreen({ refId }: { refId: string }) {
     if (saved) try { return JSON.parse(saved) as Draft } catch { /* ignore */ }
     return {
       step: 'before', prediction: '', predictionConfidence: 70, anxietyBefore: 6, plannedDrops: c?.drop.slice(0, 1) ?? [],
-      completed: true, peakAnxiety: 6, anxietyAfter: 4, confidenceAfter: 5, outcome: 'didNotHappen', whatHappened: '',
+      completed: null, peakAnxiety: 6, anxietyAfter: 4, confidenceAfter: 5, outcome: null, whatHappened: '',
       dropped: [], learned: '', newSuds: fear?.currentSuds ?? 50,
     }
   })
   useEffect(() => { localStorage.setItem(draftKey, JSON.stringify(d)) }, [d, draftKey])
+  // Each step starts at the top. The screen scrolls inside its overlay, not the window.
+  const top = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { top.current?.closest('.overlay-screen')?.scrollTo({ top: 0 }) }, [d.step])
   if (!c) return <Page title="Log"><p className="muted">This challenge isn’t available any more.</p></Page>
   const set = (patch: Partial<Draft>) => setD((prev) => ({ ...prev, ...patch }))
   const toggleIn = (list: SafetyBehavior[], b: SafetyBehavior) => (list.includes(b) ? list.filter((x) => x !== b) : [...list, b])
   const behaviours = Array.from(new Set([...c.drop, ...(Object.keys(SAFETY_BEHAVIORS) as SafetyBehavior[])]))
 
+  const answered = d.completed !== null && d.outcome !== null
+
   function save() {
+    if (d.completed === null || d.outcome === null) return
     logExposure({
       ref: refId, title: c!.title, domain: c!.domain, level: c!.level, prediction: d.prediction.trim(),
       predictionConfidence: d.predictionConfidence, anxietyBefore: d.anxietyBefore, completed: d.completed,
@@ -228,7 +259,7 @@ export function ExposureLogScreen({ refId }: { refId: string }) {
 
   return (
     <Page title="Log challenge">
-      <p className="bold" style={{ fontSize: 18 }}>{c.title}</p>
+      <p ref={top} className="bold" style={{ fontSize: 18 }}>{c.title}</p>
       <Segmented label="Log step" value={d.step} onChange={(step) => set({ step })}
         options={[{ value: 'before', label: '1 · Before' }, { value: 'after', label: '2 · After' }]} />
 
@@ -249,7 +280,7 @@ export function ExposureLogScreen({ refId }: { refId: string }) {
               ))}
             </div>
           </Card>
-          <button className="btn btn-primary" onClick={() => { set({ step: 'after', dropped: d.plannedDrops }); window.scrollTo({ top: 0 }) }}>I’m going. I’ll log the rest after</button>
+          <button className="btn btn-primary" onClick={() => set({ step: 'after', dropped: d.plannedDrops })}>I’m going. I’ll log the rest after</button>
           <p className="tiny faint" style={{ textAlign: 'center' }}>Your answers are saved, so you can close the app while you do it.</p>
         </div>
       ) : (
@@ -258,8 +289,8 @@ export function ExposureLogScreen({ refId }: { refId: string }) {
             <div className="field">
               <span className="label">How did it go?</span>
               <div className="wrap">
-                <Chip selected={d.completed} onClick={() => set({ completed: true })}>I did it</Chip>
-                <Chip selected={!d.completed} onClick={() => set({ completed: false })}>I tried / partly did it</Chip>
+                <Chip selected={d.completed === true} onClick={() => set({ completed: true })}>I did it</Chip>
+                <Chip selected={d.completed === false} onClick={() => set({ completed: false })}>I tried / partly did it</Chip>
               </div>
               <span className="hint">Trying counts. Partial attempts still earn XP.</span>
             </div>
@@ -298,7 +329,8 @@ export function ExposureLogScreen({ refId }: { refId: string }) {
                 low="No fear" high="Maximum" />
             )}
           </Card>
-          <button className="btn btn-primary" onClick={save} data-testid="save-log">Save</button>
+          <button className="btn btn-primary" onClick={save} disabled={!answered} data-testid="save-log">Save</button>
+          {!answered && <p className="tiny faint" style={{ textAlign: 'center' }}>Choose how it went and whether the feared outcome happened to save.</p>}
         </div>
       )}
     </Page>

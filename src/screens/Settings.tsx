@@ -13,6 +13,7 @@ import { deleteAccount, forceSignOut, sendPasswordReset, signOut as cloudSignOut
 import { syncError, useSyncStatus } from '../lib/cloud/sync'
 import { cloudEnabled } from '../lib/cloud/client'
 import { EmailConfirmCard } from './CloudAuth'
+import { KEEP_DAYS } from '../lib/calls/recordings'
 import { EVIDENCE, GOALS, type CoachModel, type EvidenceLevel, type Goal, type ThemeMode } from '../lib/types'
 
 export function SettingsScreen() {
@@ -243,7 +244,15 @@ export function SettingsScreen() {
       <section className="stack-s">
         <h2 className="section-title">Your data</h2>
         <Card className="stack-s">
-          <p className="small muted">{cloud ? 'Saved on this phone and in your private account. No ads, no tracking.' : 'Everything is stored only on this phone. No ads, no tracking.'}</p>
+          <p className="small muted">{cloud
+            ? 'Your journal, plans and progress are saved on this phone and backed up to your private account, which only you can open.'
+            : 'Your journal, plans and progress are saved only on this phone until you confirm your email or create an account.'}</p>
+          <p className="small muted">Only two things leave your phone, and only if you use them:</p>
+          <ul className="small muted" style={{ margin: 0, paddingLeft: 18 }}>
+            <li>The Claude coach, once you agree to it: your messages and a short progress summary go to Anthropic. Crisis messages never do.</li>
+            <li>Practice-partner calls: both phones record the call and upload it to private storage that no user can open. Recordings are deleted after {KEEP_DAYS} days, unless the call is reported.</li>
+          </ul>
+          <p className="small muted">No ads, no tracking, no selling your data.</p>
           <button className="btn btn-secondary" onClick={() => push({ name: 'privacy' })}>Privacy policy</button>
           <button className="btn btn-secondary" onClick={exportFile}>Export my data (JSON)</button>
           {cloud && <button className="btn btn-danger" disabled={busy} onClick={removeAccount}>Delete my account</button>}
