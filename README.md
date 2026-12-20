@@ -28,19 +28,21 @@ Many people with social anxiety never get treatment, and in Pakistan therapists 
 
 ## Practice partner calls
 
-Two people working on the same thing (phone calls, small talk, saying no…) get a short anonymous voice call with role-play prompts.
+A short anonymous voice call with someone else who is practising, with role-play prompts for the topic (phone calls, small talk, speaking up, saying no, presenting).
+
+- **Waiting room:** lists everyone online with their nickname and topic. Tap **Call**; the other person gets **Pick up / Decline**. Shared through a Supabase Realtime presence channel, which carries only the nickname, the topic and an anonymous call-line id.
 
 - **18+ only**, with guidelines and recording consent before the first call.
 - **Anonymous:** random nicknames; audio goes through a TURN relay (`iceTransportPolicy: 'relay'`), so neither phone sees the other's IP address. Optional voice changer (deeper/higher).
 - **Recorded on both phones.** With accounts on, each phone uploads its recording to a private Supabase bucket that users can upload to but never read; `api/cleanup.ts` deletes them after 7 days unless the call was reported. Reports go to the `reports` table. (Without accounts, recordings stay on the phone and reports are emailed to `VITE_REPORT_EMAIL`.)
 - **Connect afterwards** only if both people offer; until then nothing personal is exchanged.
-- Signalling uses PeerJS's free public server; matching uses numbered rooms per topic, so there's no Bolder server holding call data.
+- Call set-up messages go through PeerJS's free public signalling server; there's no Bolder server holding call data.
 
-Setup: create a free app at metered.ca, then set `METERED_APP` and `METERED_API_KEY` (server only). Without the relay, calls stay switched off (dev builds can test on one computer without it).
+Setup: create a free app at metered.ca, then set `METERED_APP` and either `METERED_API_KEY` or a fixed `METERED_TURN_USERNAME` / `METERED_TURN_PASSWORD` (server only). Without the relay, calls stay switched off (dev builds can test on one computer without it).
 
 ## Accounts and sync (Supabase)
 
-Email + password accounts. App data is saved on the phone first, then copied to the account (newest change wins), so it survives reinstalling or a new phone. Your own Anthropic key is never uploaded.
+Email code, email + password, or Google sign-in. App data is saved on the phone first, then copied to the account (newest change wins), so it survives reinstalling or a new phone. Your own Anthropic key is never uploaded.
 
 | Table / bucket | Who can do what (row-level security) |
 |---|---|
@@ -107,18 +109,20 @@ src/
     coach.ts    on-device coach + cloud client
     nav.ts      tab + stack navigation tied to browser history (the Android back button works)
     reminders.ts, haptics.ts
+    cloud/      Supabase client, accounts (email code, password, Google), sync
+    calls/      waiting room (lobby.ts), peer calls (match.ts), voice changer, recordings
   components/ui.tsx   design-system components (Card, Ring, RatingSlider, Sheet, WhyThisWorks, EvidenceBadge…)
   screens/            Onboarding, Today, Practice, Journal, Learn, Coach, Calm, Progress, Settings
-api/coach.ts          serverless Claude endpoint
+api/                  serverless functions: coach (Claude), turn (relay credentials), delete-account, cleanup (daily)
 ```
 
-- **Offline-first:** all data lives on the device. No account, no analytics. Export to JSON or delete everything from Settings.
+- **Offline-first:** data is saved on the device first and works without a connection; with a confirmed account it is backed up to Supabase. No ads, no analytics. Export to JSON or delete everything from Settings.
 - **Deterministic:** each day's plan is seeded by the date, so it stays the same all day.
 - **Design system:** CSS custom properties, light and dark themes, glass cards with a `prefers-reduced-transparency` fallback, `prefers-reduced-motion` support, 44 px+ touch targets, labelled form controls, and text descriptions for every chart.
 
 ## Testing
 
-- `npm test`: 31 unit tests covering ladder unlocking, consolidation, the fear planner, XP and levels, gentle streaks, plan determinism, content integrity (every citation resolves, 7 required lessons, 13 topics), crisis detection (including false positives such as “this presentation is killing me”), local helplines and the coach's no-guarantee rule.
+- `npm test`: 60 unit tests covering ladder unlocking, consolidation, the fear planner, XP and levels, gentle streaks, plan determinism, content integrity (every citation resolves, 7 required lessons, 13 topics), crisis detection (including false positives such as “this presentation is killing me”), local helplines and the coach's no-guarantee rule.
 - Manual checks at phone size (375×812): onboarding, demo data, a challenge from start to save (XP, level-up, plan), coach (local and crisis), Calm Mode breathing, Progress charts, Settings in light mode.
 - `/api/coach` guard paths: no server key → 503, Sonnet/Opus without a user key → 403, crisis → safe reply with no model call, invalid key → 401.
 
@@ -140,7 +144,7 @@ Bolder turns the most researched approaches for social anxiety (cognitive behavi
 • A private AI practice coach that's honest with you, not just reassuring
 • Calm Mode for anxious moments
 • Charts that show what actually happened compared with what you feared
-• No ads, no account. Your data stays on your phone.
+• No ads, no tracking. Your progress is backed up to a private account only you can open.
 
 Bolder is a self-help tool, not a substitute for professional care. It can't promise anxiety will disappear, but practice often makes it smaller and less in charge.
 
