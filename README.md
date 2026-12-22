@@ -6,6 +6,8 @@ Bolder is an installable phone app (PWA) for people with shyness, social anxiety
 
 > **Bolder is a self-help tool, not therapy.** It can't diagnose or treat any condition, and it never promises that anxiety will disappear. If anxiety seriously affects your life, please talk to a doctor or psychologist. Individual CBT for social anxiety is a first-line treatment (NICE CG159).
 
+> Built for the **Banao Express** hackathon, 17–20 December 2026.
+
 ## Why it exists
 
 Many people with social anxiety never get treatment, and in Pakistan therapists are scarce and expensive. Bolder puts the core of CBT for social anxiety in a pocket-sized, private, free tool that works offline, with local crisis lines.
